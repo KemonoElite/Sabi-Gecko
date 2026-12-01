@@ -9,8 +9,13 @@ val sabiVersionCode = sabiVersion.split(".").map { it.toInt() }.let { (a, b, c) 
 
 android {
     namespace = "io.github.kemonoelite.sabigecko"
-    // Newest API level AGP 9.5 supports; current GeckoView and AndroidX need a recent one.
-    compileSdk = 37
+    // GeckoView 161 is built against Android 17 QPR2 (API 37.2), so the app
+    // must compile against at least that. AGP downloads the platform if needed.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "io.github.kemonoelite.sabigecko"
