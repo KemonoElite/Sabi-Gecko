@@ -71,14 +71,14 @@ Android and F-Droid only install updates signed with the same key.
 
 ### Locally
 
-Needs the Android SDK and NDK, Rust with `aarch64-linux-android`, `cargo-ndk`,
-Gradle 9.6 and JDK 17.
+Needs the Android SDK and NDK, Rust with `aarch64-linux-android`, `cargo-ndk`
+and JDK 17. Gradle comes from the wrapper in `android/` (it downloads 9.6.1).
 
 ```sh
 cargo ndk -t arm64-v8a --platform 26 -o android/app/src/main/jniLibs build --release -p sabi-core
 gh release download -R gorhill/uBlock --pattern '*firefox*.xpi' -D /tmp/ublock
 unzip -o /tmp/ublock/*.xpi -d android/app/src/main/assets/extensions/ublock
-gradle -p android assembleDebug
+(cd android && ./gradlew assembleDebug)
 ```
 
 ## F-Droid repo
