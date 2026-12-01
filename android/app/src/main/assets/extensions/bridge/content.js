@@ -184,6 +184,7 @@
   const setBackup = (on) => {
     if (on && !backup) {
       backup = document.createElement("div");
+      backup.id = "__sabi_gear";
       backup.style.cssText = "all:initial;position:fixed;right:14px;bottom:18px;z-index:2147483646;";
       const root = backup.attachShadow({ mode: "closed" });
       root.innerHTML =

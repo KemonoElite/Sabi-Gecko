@@ -75,3 +75,65 @@
     attributeFilter: ['style', 'content']
   });
 })();
+// Fallback for Facebook's light theme. The script above only turns Facebook's
+// own dark theme pure black; when Facebook is light, invert the whole page
+// instead (white -> black) and turn pictures and videos back. The filter goes
+// on <html> only: on the root it doesn't break fixed bars (on any other element
+// it would). Facebook's dark theme looks better, so this steps aside as soon
+// as Facebook is dark.
+(function() {
+  if (window.__sabiAmoledInvert) return;
+  window.__sabiAmoledInvert = true;
+
+  const STYLE_ID = '__sabi_amoled_invert';
+  const FLIP = 'invert(1) hue-rotate(180deg)';
+  const CSS = `
+    html { filter: ${FLIP} !important; background: #fff !important; }
+    /* Turned back so they look normal: media, and Sabi's own buttons and screens. */
+    /* (Not CSS background images: Facebook uses those for small dark icons,
+       which have to be inverted with the page to stay visible.) */
+    img, video, canvas, iframe, embed, object, svg image,
+    #__sabi_settings, #__sabi_gear, #__sabi_timeline, #custom-settings-btn {
+      filter: ${FLIP} !important;
+    }
+  `;
+
+  // Facebook's theme from its own page background (the filter doesn't
+  // change computed colors, so this keeps working while inverted).
+  const facebookIsLight = () => {
+    for (const el of [document.body, document.documentElement]) {
+      if (!el) continue;
+      const m = getComputedStyle(el).backgroundColor.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/);
+      if (!m || (m[4] !== undefined && +m[4] === 0)) continue; // transparent: look further up
+      const [r, g, b] = [m[1], m[2], m[3]].map(Number);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b > 128;
+    }
+    return true; // no background set: browsers draw white
+  };
+
+  const setBars = () => {
+    // The app colors the system bars from theme-color; black to match.
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta && meta.getAttribute('content') !== '#000000') meta.setAttribute('content', '#000000');
+  };
+
+  const update = () => {
+    const style = document.getElementById(STYLE_ID);
+    if (facebookIsLight()) {
+      if (!style) {
+        const s = document.createElement('style');
+        s.id = STYLE_ID;
+        s.textContent = CSS;
+        (document.head || document.documentElement).appendChild(s);
+      }
+      setBars();
+    } else if (style) {
+      style.remove();
+    }
+  };
+
+  update();
+  // Facebook swaps its theme and its <head> without reloading; a cheap
+  // check now and then catches both.
+  setInterval(update, 1500);
+})();

@@ -37,6 +37,15 @@ android {
 
     buildFeatures { buildConfig = true }
 
+    // Compress the native libraries inside the APK. Newer build tools store
+    // them uncompressed by default (Android can then run them straight from
+    // the APK), which roughly doubles the size of a GeckoView APK: libxul.so
+    // alone is far bigger uncompressed. Compressed, Android unpacks them once
+    // at install instead: a much smaller download for a bit more storage.
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
