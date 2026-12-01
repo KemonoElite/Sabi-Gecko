@@ -5,8 +5,10 @@
 //   * shows the settings screen that the Rust core renders,
 //   * carries out back-button steps the core decides,
 //   * asks for the page scripts to run once the page has loaded.
-// Everything is decided by the Rust core; requests go to the app with
-// runtime.sendNativeMessage and come back as { value, error, effects }.
+// Everything is decided by the Rust core. Requests go to the app over one
+// native port (runtime.connectNative) as { id, cmd, args } and come back as
+// { id, reply: { value, error, effects } }; the app also sends back-button
+// steps down the same port.
 "use strict";
 
 (() => {
@@ -17,15 +19,55 @@
   const APP = "sabi";
   const page = window.wrappedJSObject; // Facebook's side of the window
 
-  /** Sends a command to the core; resolves to its value. */
-  const call = async (cmd, args) => {
-    const reply = await browser.runtime.sendNativeMessage(APP, { cmd, args: args || {} });
-    if (reply && reply.error) throw new Error(reply.error);
-    return reply ? reply.value : null;
+  // ---- The port to the app ----
+  let port = null;
+  let nextId = 1;
+  const pending = new Map();
+  let onBack = () => {}; // set below
+  const onPortMessage = (msg) => {
+    if (!msg) return;
+    if (msg.event === "back") {
+      quiet("back", Promise.resolve().then(() => onBack(msg.action)));
+      return;
+    }
+    const waiter = msg.id && pending.get(msg.id);
+    if (!waiter) return;
+    pending.delete(msg.id);
+    const reply = msg.reply;
+    if (reply && reply.error) waiter.reject(new Error(reply.error));
+    else waiter.resolve(reply ? reply.value : null);
   };
+  const ensurePort = () => {
+    if (port) return port;
+    const p = browser.runtime.connectNative(APP);
+    p.onMessage.addListener(onPortMessage);
+    p.onDisconnect.addListener(() => {
+      if (port === p) port = null;
+      for (const waiter of pending.values()) waiter.reject(new Error("app disconnected"));
+      pending.clear();
+    });
+    port = p;
+    return p;
+  };
+
+  /** Sends a command to the core; resolves to its value. */
+  const call = (cmd, args) =>
+    new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      try {
+        ensurePort().postMessage({ id, cmd, args: args || {} });
+      } catch (e) {
+        pending.delete(id);
+        reject(e);
+      }
+    });
   /** Reports a problem to the app (shown as a toast while Sabi Gecko is new). */
-  const report = (where, e) =>
-    browser.runtime.sendNativeMessage(APP, { cmd: "log", args: { where, message: String((e && e.message) || e) } }).catch(() => {});
+  const report = (where, e) => {
+    try {
+      ensurePort().postMessage({ cmd: "log", args: { where, message: String((e && e.message) || e) } });
+    } catch (_) {}
+  };
   const quiet = (where, p) => p.catch((e) => report(where, e));
 
   // ---- Settings screen: the core renders it, this mounts it ----
@@ -92,7 +134,7 @@
   });
 
   // ---- Back button: the app forwards the core's first step here ----
-  const onBack = async (action) => {
+  onBack = async (action) => {
     if (!action) return;
     if (action.do === "render") return show(action.html);
     if (action.do === "close_settings") return hide();
@@ -106,25 +148,23 @@
       await call("back_page_result", { result });
     }
   };
-  let port = null;
-  const connect = () => {
-    try {
-      port = browser.runtime.connectNative(APP);
-      port.onMessage.addListener((msg) => {
-        if (msg && msg.event === "back") quiet("back", onBack(msg.action));
-      });
-      port.onDisconnect.addListener(() => (port = null));
-    } catch (e) {
-      report("port", e);
-    }
-  };
-  connect();
+  // Connect now, so the app can send back-button steps from the start.
+  try {
+    ensurePort();
+  } catch (_) {}
 
   // ---- Page scripts, once the page has loaded ----
   const injectScripts = async () => {
     const files = await call("page_scripts");
     const result = await browser.runtime.sendMessage({ inject: files });
     if (!result || !result.ok) throw new Error((result && result.error) || "no answer from background");
+    // scripts.js defines isFeed() in the page; if it's missing, the scripts
+    // were sent but didn't run there.
+    let running = false;
+    try {
+      running = typeof page.isFeed === "function";
+    } catch (_) {}
+    if (!running) report("page scripts", `sent ${files.length} but they aren't running in the page`);
   };
   const whenLoaded = () => {
     quiet("page scripts", injectScripts());

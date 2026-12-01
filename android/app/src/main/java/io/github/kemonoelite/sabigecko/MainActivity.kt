@@ -229,27 +229,12 @@ class MainActivity : ComponentActivity() {
     // ---- The bridge extension ----------------------------------------------
 
     private val bridge = object : WebExtension.MessageDelegate {
+        // One-off messages (runtime.sendNativeMessage). The bridge uses the
+        // port below; this stays for anything that still sends this way.
         override fun onMessage(nativeApp: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any>? {
             val msg = message as? JSONObject ?: return null
-            val cmd = msg.optString("cmd")
-            val args = msg.optJSONObject("args") ?: JSONObject()
-            if (cmd == "log") {
-                // Problems in the page side; shown while Sabi Gecko is new.
-                val text = "${args.optString("where")}: ${args.optString("message")}"
-                Log.w(TAG, "bridge: $text")
-                effects.toast("Sabi Gecko: $text")
-                return GeckoResult.fromValue(null)
-            }
-            if (cmd == "back_page_result") args.put("can_go_back", canGoBack)
-            // Off the UI thread: decoding a downloaded video takes a while.
             val result = GeckoResult<Any>()
-            worker.execute {
-                val reply = Core.run(cmd, args)
-                main.post {
-                    effects.run(reply)
-                    result.complete(reply)
-                }
-            }
+            handle(msg) { reply -> result.complete(reply) }
             return result
         }
 
@@ -257,11 +242,41 @@ class MainActivity : ComponentActivity() {
             port = p
             if (settingsWanted) main.post { openSettings() }
             p.setDelegate(object : WebExtension.PortDelegate {
-                override fun onPortMessage(message: Any, port: WebExtension.Port) {}
+                override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                    val msg = message as? JSONObject ?: return
+                    val id = msg.opt("id")
+                    handle(msg) { reply ->
+                        if (id != null) port.postMessage(JSONObject().put("id", id).put("reply", reply))
+                    }
+                }
+
                 override fun onDisconnect(port: WebExtension.Port) {
                     if (this@MainActivity.port === port) this@MainActivity.port = null
                 }
             })
+        }
+    }
+
+    /** Runs one bridge request through the core; [done] gets the reply on the main thread. */
+    private fun handle(msg: JSONObject, done: (JSONObject) -> Unit) {
+        val cmd = msg.optString("cmd")
+        val args = msg.optJSONObject("args") ?: JSONObject()
+        if (cmd == "log") {
+            // Problems in the page side; shown while Sabi Gecko is new.
+            val text = "${args.optString("where")}: ${args.optString("message")}"
+            Log.w(TAG, "bridge: $text")
+            effects.toast("Sabi Gecko: $text")
+            done(JSONObject())
+            return
+        }
+        if (cmd == "back_page_result") args.put("can_go_back", canGoBack)
+        // Off the UI thread: decoding a downloaded video takes a while.
+        worker.execute {
+            val reply = Core.run(cmd, args)
+            main.post {
+                effects.run(reply)
+                done(reply)
+            }
         }
     }
 
