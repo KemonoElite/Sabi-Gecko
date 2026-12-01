@@ -72,7 +72,7 @@ Android and F-Droid only install updates signed with the same key.
 ### Locally
 
 Needs the Android SDK and NDK, Rust with `aarch64-linux-android`, `cargo-ndk`,
-Gradle 8.14 and JDK 17.
+Gradle 9.6 and JDK 17.
 
 ```sh
 cargo ndk -t arm64-v8a --platform 26 -o android/app/src/main/jniLibs build --release -p sabi-core
