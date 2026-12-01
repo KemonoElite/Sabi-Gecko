@@ -90,16 +90,20 @@ jobs:
           echo "UBLOCK_VERSION=$(jq -r .version "$DEST/manifest.json")" >> "$GITHUB_ENV"
           echo "uBlock Origin $(jq -r .version "$DEST/manifest.json") from $(basename "$XPI")"
 
+      # Gradle comes from the wrapper in android/ (pinned in
+      # gradle-wrapper.properties); this action checks the wrapper jar
+      # against Gradle's published checksums and caches the download.
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.14.3'
 
       - name: Build APK
-        run: gradle -p android assembleRelease -PsabiVersion="$VERSION" --stacktrace
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease -PsabiVersion="$VERSION" --stacktrace
 
       - name: Report versions
         run: |
-          GECKO=$(gradle -q -p android :app:dependencies --configuration releaseRuntimeClasspath | grep -o 'org.mozilla.geckoview:geckoview:[^ ]*' | head -n 1)
+          GECKO=$(android/gradlew -q -p android :app:dependencies --configuration releaseRuntimeClasspath | grep -o 'org.mozilla.geckoview:geckoview:[^ ]*' | head -n 1)
           {
             echo "### Sabi Gecko $VERSION"
             echo "- GeckoView: \`${GECKO}\`"
