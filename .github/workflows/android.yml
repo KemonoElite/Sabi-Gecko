@@ -150,7 +150,14 @@ jobs:
             --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" \
             --out SabiGecko.apk aligned.apk
           rm -f "$KS" aligned.apk
-          echo "- APK size: $(du -h SabiGecko.apk | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "- APK size: $(du -h SabiGecko.apk | cut -f1)"
+            echo ""
+            echo "Largest parts of the APK (compressed size in the APK, then full size):"
+            echo '```'
+            unzip -v SabiGecko.apk | awk 'NR>3 && $1 ~ /^[0-9]+$/ && NF>=8 {printf "%8.1f MB %8.1f MB  %s\n", $3/1048576, $1/1048576, $8}' | sort -rn | head -n 12
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
