@@ -1,4 +1,5 @@
-/* Reels timeline: a seek bar along the bottom of the reel that's playing.
+/* Reels timeline: a seek bar on the reel that's playing, just under the
+   creator's row (avatar, name, Follow), above the caption.
    Facebook's mobile Reels viewer has none. Drag it (or tap it) to jump;
    the time shows while dragging. Lives in a shadow root so Facebook's CSS
    can't touch it, and swallows its own touches so a drag on the bar doesn't
@@ -41,12 +42,12 @@
   const root = host.attachShadow({ mode: "closed" });
   root.innerHTML = `<style>
     .hit { position: fixed; height: 28px; touch-action: none; cursor: pointer; }
-    .track { position: absolute; left: 12px; right: 12px; bottom: 10px; height: 3px;
-      border-radius: 2px; background: rgba(255,255,255,.35); transition: height .12s, bottom .12s; }
+    .track { position: absolute; left: 12px; right: 12px; top: 50%; height: 3px; margin-top: -1.5px;
+      border-radius: 2px; background: rgba(255,255,255,.35); transition: height .12s, margin-top .12s; }
     .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 2px; background: #fff; }
     .knob { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
       background: #fff; box-shadow: 0 0 4px rgba(0,0,0,.5); opacity: 0; transition: opacity .12s; }
-    .dragging .track { height: 6px; bottom: 9px; }
+    .dragging .track { height: 6px; margin-top: -3px; }
     .dragging .knob { opacity: 1; }
     .time { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%);
       font: 600 13px/1 system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.6);
@@ -70,15 +71,54 @@
     knob.style.left = pct;
   };
 
-  // Keep the bar on the bottom edge of the video's visible part.
+  // Where the bar goes: just under the creator's row. That row is found by
+  // its avatar, a small square picture near the bottom-left of the reel;
+  // the row is everything level with it (name, Follow button). Text isn't
+  // used, so it works in every language.
+  const HIT = 28; // touch area height; the track sits in its middle
+  const rowBottom = (v) => {
+    const vr = v.getBoundingClientRect();
+    const screenBottom = Math.min(vr.bottom, innerHeight);
+    let avatar = null;
+    for (const el of document.querySelectorAll("img, svg image, svg")) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 24 || r.width > 80 || Math.abs(r.width - r.height) > 4) continue;
+      if (r.left > vr.left + vr.width * 0.3 || r.top < innerHeight * 0.55) continue;
+      if (r.bottom > innerHeight) continue;
+      if (!avatar || r.top > avatar.top) avatar = r;
+    }
+    if (!avatar) return null;
+    // Things level with the avatar (overlapping its middle) make up the row.
+    const mid = (avatar.top + avatar.bottom) / 2;
+    // Sample along that line rather than measuring every element on the page.
+    let bottom = avatar.bottom;
+    const seen = new Set();
+    const x0 = Math.max(vr.left, 0);
+    const x1 = Math.min(vr.right, innerWidth);
+    for (let x = x0 + 4; x < x1; x += 16) {
+      for (const el of document.elementsFromPoint(x, mid)) {
+        if (seen.has(el) || el === host) continue;
+        seen.add(el);
+        const r = el.getBoundingClientRect();
+        // Skip big layers (the video, full-screen wrappers).
+        if (r.height > 80) continue;
+        bottom = Math.max(bottom, r.bottom);
+      }
+    }
+    return Math.min(bottom, screenBottom);
+  };
+
+  let barY = null; // track's y; null = not found yet
   const place = () => {
     const r = video.getBoundingClientRect();
-    const bottom = Math.min(r.bottom, innerHeight);
     const left = Math.max(r.left, 0);
     const width = Math.min(r.right, innerWidth) - left;
+    // Under the creator's row; if it can't be found, at the very bottom
+    // (below the caption) rather than across the reel's buttons.
+    const y = barY != null ? barY + 7 : innerHeight - HIT / 2 - 2;
     hit.style.left = `${left}px`;
     hit.style.width = `${width}px`;
-    hit.style.top = `${bottom - 28}px`;
+    hit.style.top = `${Math.min(y, innerHeight - HIT / 2) - HIT / 2}px`;
   };
 
   const ratioAt = (clientX) => {
@@ -137,6 +177,7 @@
     }
     if (!dragging && now - lastScan > 300) {
       video = currentVideo();
+      barY = video ? rowBottom(video) : null;
       lastScan = now;
     }
     const usable = video && video.isConnected && isFinite(video.duration) && video.duration > 0;

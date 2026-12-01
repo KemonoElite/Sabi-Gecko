@@ -14,6 +14,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import org.json.JSONObject
+import org.mozilla.geckoview.GeckoRuntimeSettings
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -42,6 +43,10 @@ class Effects(private val activity: MainActivity) {
         when (e.optString("type")) {
             "system_bars" -> activity.setBars(e.getInt("color"), e.getBoolean("light"), e.getBoolean("immersive"))
             "user_agent" -> activity.setDesktop(e.getBoolean("desktop"), e.optString("ua"))
+            // AMOLED Black needs Facebook's dark theme: ask pages for dark.
+            "color_scheme" -> Gecko.runtime(activity).settings.setPreferredColorScheme(
+                if (e.optBoolean("dark")) GeckoRuntimeSettings.COLOR_SCHEME_DARK else GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM,
+            )
             "reload" -> activity.session.reload()
             "go_back" -> activity.session.goBack()
             "exit" -> activity.finishAffinity()

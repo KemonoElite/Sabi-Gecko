@@ -44,6 +44,10 @@ pub struct Config {
 pub enum Effect {
     /// Colour behind the status/navigation bars; hide them when immersive.
     SystemBars { color: i32, light: bool, immersive: bool },
+    /// Which color scheme pages are told the user prefers: dark when
+    /// AMOLED Black is on (it only works on Facebook's dark theme), else the
+    /// phone's own setting.
+    ColorScheme { dark: bool },
     /// Switch between Facebook's mobile and desktop site, sending `ua`.
     UserAgent { desktop: bool, ua: String },
     Reload,
@@ -211,8 +215,12 @@ impl App {
         let desktop = self.settings.get().desktop_layout;
         Reply::ok(
             json!({ "desktop": desktop, "user_agent": urls::user_agent(desktop), "home": urls::HOME_URL }),
-            vec![self.bars()],
+            vec![self.bars(), self.color_scheme()],
         )
+    }
+
+    fn color_scheme(&self) -> Effect {
+        Effect::ColorScheme { dark: self.settings.get().amoled_black }
     }
 
     /// Whether a top-level navigation may load. External links are opened
@@ -277,6 +285,7 @@ impl App {
                 effects.push(self.bars());
                 let desktop = self.settings.get().desktop_layout;
                 effects.push(Effect::UserAgent { desktop, ua: urls::user_agent(desktop).to_owned() });
+                effects.push(self.color_scheme());
                 effects.push(Effect::Reload);
                 return Reply::ok(Value::Null, effects);
             }
@@ -402,6 +411,8 @@ mod tests {
         assert_eq!(r["value"]["desktop"], false);
         assert!(r["value"]["user_agent"].as_str().unwrap().contains("Mobile Safari"));
         assert_eq!(r["effects"][0]["type"], "system_bars");
+        assert_eq!(r["effects"][1]["type"], "color_scheme");
+        assert_eq!(r["effects"][1]["dark"], false);
         let (b, _) = app(true);
         assert_eq!(call(&b, "startup", json!({}))["value"]["desktop"], true);
         let _ = std::fs::remove_dir_all(dir);
@@ -428,7 +439,7 @@ mod tests {
         let r = call(&a, "settings_event", json!({"event": {"type": "apply"}}));
         assert!(r["value"].is_null());
         let types: Vec<_> = r["effects"].as_array().unwrap().iter().map(|e| e["type"].as_str().unwrap().to_owned()).collect();
-        assert_eq!(types, ["system_bars", "user_agent", "reload"]);
+        assert_eq!(types, ["system_bars", "user_agent", "color_scheme", "reload"]);
         assert_eq!(r["effects"][1]["desktop"], true);
         assert!(r["effects"][1]["ua"].as_str().unwrap().contains("Windows NT"));
     }
