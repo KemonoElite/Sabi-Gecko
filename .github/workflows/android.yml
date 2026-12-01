@@ -37,9 +37,16 @@ jobs:
         with:
           key: android
 
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-ndk
+      # Built from source instead of downloading the prebuilt binary: GitHub's
+      # release downloads have failed on runners (status 618), with nothing
+      # to fall back to. The build takes about a minute, and rust-cache keeps
+      # the result in ~/.cargo/bin, so later runs skip it.
+      - name: Install cargo-ndk
+        run: |
+          if ! command -v cargo-ndk >/dev/null; then
+            cargo install cargo-ndk --locked
+          fi
+          cargo ndk --version
 
       # A release tag (v1.2.3) sets the version: 1.2.3 -> version code 1002003.
       - name: Version
@@ -99,6 +106,12 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
+          # GeckoView needs a newer Kotlin than AGP's built-in one; the pin lives
+          # in android/build.gradle.kts. Fail early and clearly if it's missing.
+          grep -q 'kotlin-gradle-plugin:' build.gradle.kts \
+            || { echo "::error file=android/build.gradle.kts::Kotlin version pin missing (the file should start with a buildscript block)"; exit 1; }
+          echo "Kotlin Gradle plugin in use:"
+          ./gradlew -q buildEnvironment | grep -E 'kotlin-gradle-plugin:[0-9]' | head -n 3 || true
           ./gradlew assembleRelease -PsabiVersion="$VERSION" --stacktrace
 
       - name: Report versions
