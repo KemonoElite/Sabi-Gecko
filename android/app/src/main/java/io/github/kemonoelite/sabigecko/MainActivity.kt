@@ -89,15 +89,41 @@ class MainActivity : ComponentActivity() {
         session.open(runtime)
         geckoView.setSession(session)
 
-        Gecko.bridge.accept(
-            { ext -> if (ext != null) session.webExtensionController.setMessageDelegate(ext, bridge, NATIVE_APP) },
-            { e -> Log.e(TAG, "no bridge", e); effects.toast("Sabi Gecko: bridge extension failed: ${e?.message}") },
-        )
         effects.run(start)
-
-        val home = start.optJSONObject("value")?.optString("home") ?: "https://facebook.com/"
-        session.loadUri(linkFrom(intent) ?: home)
         if (intent?.action == ACTION_SETTINGS) settingsWanted = true
+
+        // Load only once the extensions are in, so the bridge reaches the page.
+        val home = start.optJSONObject("value")?.optString("home") ?: "https://facebook.com/"
+        val first = linkFrom(intent) ?: home
+        var loaded = false
+        var attached = false
+        fun attachBridge() {
+            val ext = Gecko.bridge ?: return
+            if (attached) return
+            attached = true
+            session.webExtensionController.setMessageDelegate(ext, bridge, NATIVE_APP)
+        }
+        fun load() {
+            if (loaded || isDestroyed) return
+            loaded = true
+            attachBridge()
+            session.loadUri(first)
+        }
+        Gecko.whenReady {
+            if (isDestroyed) return@whenReady
+            if (Gecko.bridge == null) {
+                effects.toast("Sabi Gecko: bridge extension failed: ${Gecko.bridgeError ?: "unknown error"}")
+            }
+            if (!loaded) {
+                load()
+            } else if (!attached && Gecko.bridge != null) {
+                // Loaded early (see below); reload so the bridge reaches the page.
+                attachBridge()
+                session.reload()
+            }
+        }
+        // Don't leave the screen blank if an install hangs.
+        main.postDelayed({ load() }, 10_000)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = back()
@@ -153,6 +179,9 @@ class MainActivity : ComponentActivity() {
     }
 
     // ---- Settings from the launcher shortcut --------------------------------
+
+    private var pageUrl = ""
+    private var warnedNoBridge = false
 
     /** Set when the settings shortcut arrives before the page is ready. */
     private var settingsWanted = false
@@ -252,7 +281,19 @@ class MainActivity : ComponentActivity() {
 
     private val progress = object : GeckoSession.ProgressDelegate {
         override fun onPageStart(session: GeckoSession, url: String) {
+            pageUrl = url
             effects.run(Core.run("page_started"))
+        }
+
+        override fun onPageStop(session: GeckoSession, success: Boolean) {
+            // The bridge connects as soon as a Facebook page starts; if it
+            // hasn't by the time the page finishes, settings and downloads
+            // can't work. Say so once, so it's not a silent failure.
+            val facebook = Regex("^https://([a-z0-9-]+\\.)?(facebook|messenger)\\.com/").containsMatchIn(pageUrl)
+            if (success && facebook && port == null && !warnedNoBridge) {
+                warnedNoBridge = true
+                effects.toast("Sabi Gecko: the page bridge isn't running, so settings and downloads won't work")
+            }
         }
     }
 

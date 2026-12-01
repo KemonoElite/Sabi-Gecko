@@ -126,7 +126,54 @@
     const result = await browser.runtime.sendMessage({ inject: files });
     if (!result || !result.ok) throw new Error((result && result.error) || "no answer from background");
   };
-  const whenLoaded = () => quiet("page scripts", injectScripts());
+  const whenLoaded = () => {
+    quiet("page scripts", injectScripts());
+    setTimeout(watchGear, 5000);
+  };
   if (document.readyState === "complete") whenLoaded();
   else window.addEventListener("load", whenLoaded, { once: true });
+
+  // ---- Backup settings button ----
+  // scripts.js puts a gear next to Facebook's own buttons on the home feed,
+  // found by Facebook's icons. If Facebook's page doesn't have that spot,
+  // a small gear in the corner opens settings instead.
+  const GEAR_ID = "custom-settings-btn"; // the one scripts.js adds
+  const GEAR_SVG =
+    '<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path fill-rule="evenodd" clip-rule="evenodd" d="M9.586 2.586A2 2 0 0 1 11 2h2a2 2 0 0 1 2 2v.089l.473.196.063-.063a2.002 2.002 0 0 1 2.828 0l1.414 1.414a2 2 0 0 1 0 2.827l-.063.064.196.473H20a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-.089l-.196.473.063.063a2.002 2.002 0 0 1 0 2.828l-1.414 1.414a2 2 0 0 1-2.828 0l-.063-.063-.473.196V20a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-.089l-.473-.196-.063.063a2.002 2.002 0 0 1-2.828 0l-1.414-1.414a2 2 0 0 1 0-2.827l.063-.064L4.089 15H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2h.09l.195-.473-.063-.063a2 2 0 0 1 0-2.828l1.414-1.414a2 2 0 0 1 2.827 0l.064.063L9 4.089V4a2 2 0 0 1 .586-1.414ZM8 12a4 4 0 1 1 8 0 4 4 0 0 1-8 0Z"/></svg>';
+  let backup = null;
+  const setBackup = (on) => {
+    if (on && !backup) {
+      backup = document.createElement("div");
+      backup.style.cssText = "all:initial;position:fixed;right:14px;bottom:18px;z-index:2147483646;";
+      const root = backup.attachShadow({ mode: "closed" });
+      root.innerHTML =
+        '<button style="width:44px;height:44px;border:0;border-radius:50%;padding:0;display:flex;' +
+        "align-items:center;justify-content:center;background:rgba(36,37,38,.72);" +
+        'box-shadow:0 2px 6px rgba(0,0,0,.3);cursor:pointer" aria-label="Settings">' + GEAR_SVG + "</button>";
+      root.querySelector("button").addEventListener("click", () => quiet("settings", call("settings_open").then(show)));
+      (document.body || document.documentElement).appendChild(backup);
+    } else if (!on && backup) {
+      backup.remove();
+      backup = null;
+    }
+  };
+  const watchGear = () => {
+    const check = () => {
+      const home = location.pathname === "/" || location.pathname === "/home.php";
+      const missing = home && !document.getElementById(GEAR_ID);
+      setBackup(missing);
+      if (missing) {
+        // Tell the app once per session, to help fix the real gear.
+        try {
+          if (!sessionStorage.getItem("__sabi_gear_note")) {
+            sessionStorage.setItem("__sabi_gear_note", "1");
+            const ua = /Chrome\//.test(navigator.userAgent) ? "Chrome" : "Firefox";
+            report("settings", `gear not placed on this layout (${ua} page); use the corner button`);
+          }
+        } catch (_) {}
+      }
+    };
+    check();
+    setInterval(check, 2000);
+  };
 })();
