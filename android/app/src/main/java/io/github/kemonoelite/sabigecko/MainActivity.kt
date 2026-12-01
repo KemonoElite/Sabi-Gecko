@@ -1,0 +1,254 @@
+package io.github.kemonoelite.sabigecko
+
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import org.json.JSONObject
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSession.NavigationDelegate.LoadRequest
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
+import org.mozilla.geckoview.GeckoSessionSettings
+import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.WebExtension
+import java.util.concurrent.Executors
+
+/**
+ * Facebook in GeckoView. Asks the Rust core what to do at every step and
+ * runs the effects it returns (see Effects).
+ */
+class MainActivity : ComponentActivity() {
+    lateinit var session: GeckoSession
+        private set
+
+    private lateinit var container: FrameLayout
+    private lateinit var geckoView: GeckoView
+    private lateinit var effects: Effects
+    private lateinit var prompts: Prompts
+
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+
+    private var canGoBack = false
+    private var fullScreen = false
+    /** The bridge on the current page (null on pages without it). */
+    private var port: WebExtension.Port? = null
+
+    private var barColor = Color.BLACK
+    private var lightBars = false
+    private var immersive = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        effects = Effects(this)
+        prompts = Prompts(this)
+
+        // Edge to edge; the padding keeps the page clear of the status bar,
+        // navigation bar and keyboard, and shows Facebook's theme colour.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        container = FrameLayout(this)
+        geckoView = GeckoView(this)
+        container.addView(geckoView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setContentView(container)
+        ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
+            val sys = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            if (immersive || fullScreen) v.setPadding(0, 0, 0, ime.bottom)
+            else v.setPadding(sys.left, sys.top, sys.right, maxOf(sys.bottom, ime.bottom))
+            WindowInsetsCompat.CONSUMED
+        }
+
+        val runtime = Gecko.runtime(this)
+        val start = Core.run("startup")
+        val desktop = start.optJSONObject("value")?.optBoolean("desktop") ?: false
+        session = GeckoSession(
+            GeckoSessionSettings.Builder()
+                .userAgentMode(if (desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE)
+                .viewportMode(if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE)
+                .build(),
+        )
+        session.navigationDelegate = navigation
+        session.progressDelegate = progress
+        session.contentDelegate = content
+        session.permissionDelegate = permissions
+        session.promptDelegate = prompts
+        session.open(runtime)
+        geckoView.setSession(session)
+
+        Gecko.bridge.accept(
+            { ext -> if (ext != null) session.webExtensionController.setMessageDelegate(ext, bridge, NATIVE_APP) },
+            { e -> Log.e(TAG, "no bridge", e); effects.toast("Sabi Gecko: bridge extension failed: ${e?.message}") },
+        )
+        effects.run(start)
+
+        val home = start.optJSONObject("value")?.optString("home") ?: "https://facebook.com/"
+        session.loadUri(linkFrom(intent) ?: home)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = back()
+        })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        linkFrom(intent)?.let { session.loadUri(it) }
+    }
+
+    override fun onDestroy() {
+        session.close()
+        super.onDestroy()
+    }
+
+    /** A Facebook link Sabi Gecko was opened with. */
+    private fun linkFrom(intent: Intent?): String? {
+        val url = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return null
+        return url.takeIf { Core.run("classify", JSONObject().put("url", it)).optString("value") == "allow" }
+    }
+
+    // ---- What the core asks for -------------------------------------------
+
+    fun setBars(color: Int, light: Boolean, immersive: Boolean) {
+        barColor = color
+        lightBars = light
+        this.immersive = immersive
+        applyBars()
+    }
+
+    private fun applyBars() {
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        if (immersive || fullScreen) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+            controller.isAppearanceLightStatusBars = lightBars
+            controller.isAppearanceLightNavigationBars = lightBars
+        }
+        container.setBackgroundColor(if (fullScreen) Color.BLACK else barColor)
+        ViewCompat.requestApplyInsets(container)
+    }
+
+    fun setDesktop(desktop: Boolean) {
+        session.settings.userAgentMode =
+            if (desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+        session.settings.viewportMode =
+            if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+    }
+
+    // ---- Back button --------------------------------------------------------
+
+    private fun back() {
+        if (fullScreen) {
+            session.exitFullScreen()
+            return
+        }
+        val reply = Core.run("back_pressed")
+        effects.run(reply)
+        val action = reply.optJSONObject("value") ?: return
+        if (action.optString("do") == "nothing") return
+        val p = port
+        if (p == null) {
+            // No bridge on this page (an error page, say): plain back.
+            if (canGoBack) session.goBack() else finish()
+            return
+        }
+        p.postMessage(JSONObject().put("event", "back").put("action", action))
+    }
+
+    // ---- The bridge extension ----------------------------------------------
+
+    private val bridge = object : WebExtension.MessageDelegate {
+        override fun onMessage(nativeApp: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any>? {
+            val msg = message as? JSONObject ?: return null
+            val cmd = msg.optString("cmd")
+            val args = msg.optJSONObject("args") ?: JSONObject()
+            if (cmd == "log") {
+                // Problems in the page side; shown while Sabi Gecko is new.
+                val text = "${args.optString("where")}: ${args.optString("message")}"
+                Log.w(TAG, "bridge: $text")
+                effects.toast("Sabi Gecko: $text")
+                return GeckoResult.fromValue(null)
+            }
+            if (cmd == "back_page_result") args.put("can_go_back", canGoBack)
+            // Off the UI thread: decoding a downloaded video takes a while.
+            val result = GeckoResult<Any>()
+            worker.execute {
+                val reply = Core.run(cmd, args)
+                main.post {
+                    effects.run(reply)
+                    result.complete(reply)
+                }
+            }
+            return result
+        }
+
+        override fun onConnect(p: WebExtension.Port) {
+            port = p
+            p.setDelegate(object : WebExtension.PortDelegate {
+                override fun onPortMessage(message: Any, port: WebExtension.Port) {}
+                override fun onDisconnect(port: WebExtension.Port) {
+                    if (this@MainActivity.port === port) this@MainActivity.port = null
+                }
+            })
+        }
+    }
+
+    // ---- GeckoView delegates -----------------------------------------------
+
+    private val navigation = object : GeckoSession.NavigationDelegate {
+        override fun onLoadRequest(session: GeckoSession, request: LoadRequest): GeckoResult<AllowOrDeny> {
+            val reply = Core.run("classify", JSONObject().put("url", request.uri))
+            effects.run(reply)
+            return GeckoResult.fromValue(if (reply.optString("value") == "allow") AllowOrDeny.ALLOW else AllowOrDeny.DENY)
+        }
+
+        override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
+            this@MainActivity.canGoBack = canGoBack
+        }
+    }
+
+    private val progress = object : GeckoSession.ProgressDelegate {
+        override fun onPageStart(session: GeckoSession, url: String) {
+            effects.run(Core.run("page_started"))
+        }
+    }
+
+    private val content = object : GeckoSession.ContentDelegate {
+        override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
+            this@MainActivity.fullScreen = fullScreen
+            applyBars()
+        }
+
+        override fun onCrash(session: GeckoSession) = recreate()
+
+        override fun onKill(session: GeckoSession) = recreate()
+    }
+
+    private val permissions = object : GeckoSession.PermissionDelegate {
+        // Let videos play with sound; refuse everything else Facebook asks
+        // for (notifications, location, …).
+        override fun onContentPermissionRequest(session: GeckoSession, perm: ContentPermission): GeckoResult<Int> {
+            val allow = perm.permission == GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE ||
+                perm.permission == GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE
+            return GeckoResult.fromValue(if (allow) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY)
+        }
+    }
+
+    companion object {
+        private const val TAG = "SabiGecko"
+        /** Must match browser.runtime.sendNativeMessage("sabi", …) in the bridge. */
+        const val NATIVE_APP = "sabi"
+    }
+}

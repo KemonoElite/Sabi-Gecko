@@ -1,0 +1,27 @@
+{
+  "manifest_version": 2,
+  "name": "Sabi Gecko bridge",
+  "version": "1.0",
+  "description": "Connects Facebook's page to Sabi Gecko: settings screen, downloads, back button, page scripts.",
+  "browser_specific_settings": {
+    "gecko": { "id": "bridge@sabigecko.kemonoelite" }
+  },
+  "permissions": [
+    "nativeMessaging",
+    "nativeMessagingFromContent",
+    "geckoViewAddons",
+    "scripting",
+    "*://facebook.com/*",
+    "*://*.facebook.com/*",
+    "*://messenger.com/*",
+    "*://*.messenger.com/*"
+  ],
+  "background": { "scripts": ["background.js"] },
+  "content_scripts": [
+    {
+      "matches": ["*://facebook.com/*", "*://*.facebook.com/*", "*://messenger.com/*", "*://*.messenger.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
