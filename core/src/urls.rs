@@ -7,6 +7,20 @@ use url::Url;
 /// The address Sabi opens when it isn't started from a link.
 pub const HOME_URL: &str = "https://facebook.com/";
 
+/// Facebook serves Firefox a different, older-style mobile site, and the page
+/// scripts (settings button, downloads, …) are written for the one Chrome
+/// gets. So Sabi Gecko presents itself as Chrome. Keep the version roughly
+/// current: Facebook nags about "outdated browsers".
+const MOBILE_USER_AGENT: &str = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 \
+     (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36";
+const DESKTOP_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
+     (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36";
+
+/// The user agent for Facebook's mobile or desktop site.
+pub fn user_agent(desktop: bool) -> &'static str {
+    if desktop { DESKTOP_USER_AGENT } else { MOBILE_USER_AGENT }
+}
+
 /// What to do with a main-frame navigation.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Navigation {

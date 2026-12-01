@@ -35,6 +35,9 @@
                 <data android:host="m.facebook.com" />
                 <data android:host="fb.watch" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <activity

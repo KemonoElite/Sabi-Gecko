@@ -44,8 +44,8 @@ pub struct Config {
 pub enum Effect {
     /// Colour behind the status/navigation bars; hide them when immersive.
     SystemBars { color: i32, light: bool, immersive: bool },
-    /// Switch between Facebook's mobile and desktop site.
-    UserAgent { desktop: bool },
+    /// Switch between Facebook's mobile and desktop site, sending `ua`.
+    UserAgent { desktop: bool, ua: String },
     Reload,
     GoBack,
     Exit,
@@ -209,7 +209,10 @@ impl App {
 
     fn startup(&self) -> Reply {
         let desktop = self.settings.get().desktop_layout;
-        Reply::ok(json!({ "desktop": desktop, "home": urls::HOME_URL }), vec![self.bars()])
+        Reply::ok(
+            json!({ "desktop": desktop, "user_agent": urls::user_agent(desktop), "home": urls::HOME_URL }),
+            vec![self.bars()],
+        )
     }
 
     /// Whether a top-level navigation may load. External links are opened
@@ -272,7 +275,8 @@ impl App {
                 effects.extend(self.set_overlay(Overlay::Closed));
                 effects.retain(|e| !matches!(e, Effect::SystemBars { .. }));
                 effects.push(self.bars());
-                effects.push(Effect::UserAgent { desktop: self.settings.get().desktop_layout });
+                let desktop = self.settings.get().desktop_layout;
+                effects.push(Effect::UserAgent { desktop, ua: urls::user_agent(desktop).to_owned() });
                 effects.push(Effect::Reload);
                 return Reply::ok(Value::Null, effects);
             }
@@ -396,6 +400,7 @@ mod tests {
         let (a, dir) = app(false);
         let r = call(&a, "startup", json!({}));
         assert_eq!(r["value"]["desktop"], false);
+        assert!(r["value"]["user_agent"].as_str().unwrap().contains("Mobile Safari"));
         assert_eq!(r["effects"][0]["type"], "system_bars");
         let (b, _) = app(true);
         assert_eq!(call(&b, "startup", json!({}))["value"]["desktop"], true);
@@ -425,6 +430,7 @@ mod tests {
         let types: Vec<_> = r["effects"].as_array().unwrap().iter().map(|e| e["type"].as_str().unwrap().to_owned()).collect();
         assert_eq!(types, ["system_bars", "user_agent", "reload"]);
         assert_eq!(r["effects"][1]["desktop"], true);
+        assert!(r["effects"][1]["ua"].as_str().unwrap().contains("Windows NT"));
     }
 
     #[test]

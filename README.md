@@ -96,6 +96,13 @@ first CI runs and the first install will be the real test. When something
 on the page side fails, Sabi Gecko shows a toast starting with "Sabi Gecko:".
 A screenshot of that toast is the quickest way to get it fixed.
 
+Sabi Gecko tells Facebook it's Chrome (see `core/src/urls.rs`). Facebook
+gives Firefox an older-style mobile site, and the page scripts (gear button,
+download buttons, …) only know the one Chrome gets.
+
+Settings: the gear button next to Facebook's own buttons, or long-press the
+app icon and pick **Settings**, which works even if the gear is missing.
+
 Not done yet: notifications, Messenger calls (camera/microphone are refused),
 the per-site uBlock Origin popup (its full dashboard is under Settings).
 

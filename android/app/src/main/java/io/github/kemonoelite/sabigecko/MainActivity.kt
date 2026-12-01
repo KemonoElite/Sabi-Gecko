@@ -73,10 +73,12 @@ class MainActivity : ComponentActivity() {
         val runtime = Gecko.runtime(this)
         val start = Core.run("startup")
         val desktop = start.optJSONObject("value")?.optBoolean("desktop") ?: false
+        val userAgent = start.optJSONObject("value")?.optString("user_agent").orEmpty()
         session = GeckoSession(
             GeckoSessionSettings.Builder()
                 .userAgentMode(if (desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE)
                 .viewportMode(if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE)
+                .apply { if (userAgent.isNotEmpty()) userAgentOverride(userAgent) }
                 .build(),
         )
         session.navigationDelegate = navigation
@@ -95,6 +97,7 @@ class MainActivity : ComponentActivity() {
 
         val home = start.optJSONObject("value")?.optString("home") ?: "https://facebook.com/"
         session.loadUri(linkFrom(intent) ?: home)
+        if (intent?.action == ACTION_SETTINGS) settingsWanted = true
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = back()
@@ -104,6 +107,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         linkFrom(intent)?.let { session.loadUri(it) }
+        if (intent.action == ACTION_SETTINGS) openSettings()
     }
 
     override fun onDestroy() {
@@ -140,11 +144,37 @@ class MainActivity : ComponentActivity() {
         ViewCompat.requestApplyInsets(container)
     }
 
-    fun setDesktop(desktop: Boolean) {
+    fun setDesktop(desktop: Boolean, userAgent: String) {
+        session.settings.setUserAgentOverride(userAgent.ifEmpty { null })
         session.settings.userAgentMode =
             if (desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
         session.settings.viewportMode =
             if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+    }
+
+    // ---- Settings from the launcher shortcut --------------------------------
+
+    /** Set when the settings shortcut arrives before the page is ready. */
+    private var settingsWanted = false
+
+    /**
+     * Opens Sabi's settings without Facebook's page: the launcher shortcut
+     * ("Sabi settings") works even if Facebook moves the gear button's spot.
+     */
+    private fun openSettings() {
+        val p = port
+        if (p == null) {
+            settingsWanted = true
+            return
+        }
+        settingsWanted = false
+        val reply = Core.run("settings_open")
+        effects.run(reply)
+        val html = reply.optString("value")
+        if (html.isEmpty()) return
+        p.postMessage(
+            JSONObject().put("event", "back").put("action", JSONObject().put("do", "render").put("html", html)),
+        )
     }
 
     // ---- Back button --------------------------------------------------------
@@ -196,6 +226,7 @@ class MainActivity : ComponentActivity() {
 
         override fun onConnect(p: WebExtension.Port) {
             port = p
+            if (settingsWanted) main.post { openSettings() }
             p.setDelegate(object : WebExtension.PortDelegate {
                 override fun onPortMessage(message: Any, port: WebExtension.Port) {}
                 override fun onDisconnect(port: WebExtension.Port) {
@@ -250,5 +281,6 @@ class MainActivity : ComponentActivity() {
         private const val TAG = "SabiGecko"
         /** Must match browser.runtime.sendNativeMessage("sabi", …) in the bridge. */
         const val NATIVE_APP = "sabi"
+        const val ACTION_SETTINGS = "io.github.kemonoelite.sabigecko.SETTINGS"
     }
 }

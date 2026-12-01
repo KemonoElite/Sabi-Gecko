@@ -41,7 +41,7 @@ class Effects(private val activity: MainActivity) {
     private fun apply(e: JSONObject) {
         when (e.optString("type")) {
             "system_bars" -> activity.setBars(e.getInt("color"), e.getBoolean("light"), e.getBoolean("immersive"))
-            "user_agent" -> activity.setDesktop(e.getBoolean("desktop"))
+            "user_agent" -> activity.setDesktop(e.getBoolean("desktop"), e.optString("ua"))
             "reload" -> activity.session.reload()
             "go_back" -> activity.session.goBack()
             "exit" -> activity.finishAffinity()
