@@ -527,6 +527,27 @@
     return btn;
   };
 
+  // Is something (a menu, sheet or dialog) covering the reel at (x, y)?
+  // Facebook's own buttons over a reel are see-through layers; a menu has a
+  // solid background, or is a dialog that doesn't contain the reel.
+  const coveredAt = (media, x, y) => {
+    for (const d of document.querySelectorAll('[role="dialog"], [aria-modal="true"]')) {
+      if (d.contains(media)) continue;
+      const r = d.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight &&
+          getComputedStyle(d).visibility !== "hidden") return true;
+    }
+    for (const el of document.elementsFromPoint(x, y)) {
+      if (el === media || el.contains(media)) return false;
+      if (el.id === "__sabi_timeline" || el.id === "sabi-global-downloader") continue;
+      const m = getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/);
+      if (!m) continue;
+      const parts = m[1].split(",");
+      if ((parts.length > 3 ? parseFloat(parts[3]) : 1) > 0.6) return true;
+    }
+    return false;
+  };
+
   // Show/hide download button based on context
   const updateButtonVisibility = () => {
     let btn = document.getElementById(DOWNLOAD_BTN_ID);
@@ -539,6 +560,12 @@
       hideOpenAppButtons();
 
       if (mediaElement) {
+        // Not over a menu or sheet opened on top of the reel/story. Checked
+        // where the button sits (top: 70px, right: 15px, 40px wide).
+        if (coveredAt(mediaElement, innerWidth - 35, 90)) {
+          btn.classList.remove("visible");
+          return;
+        }
         currentContentContainer = findContentContainer(mediaElement);
         btn.classList.add("visible");
         return;
