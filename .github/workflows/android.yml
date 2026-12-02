@@ -217,6 +217,10 @@ jobs:
           set -euo pipefail
           test -n "$KEYSTORE_FILE" || { echo "::error::The F-Droid repo needs the KEYSTORE_FILE secret (see README)."; exit 1; }
           cd fdroid
+          # GitHub Pages serves this repo at https://<owner>.github.io/<Repo-Name>/,
+          # and the path is case-sensitive: take it from the actual repo name.
+          PAGES="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}"
+          sed -i "s#https://kemonoelite.github.io/Sabi-Gecko#${PAGES}#g" config.yml
           echo "$KEYSTORE_FILE" | base64 --decode > keystore.jks
           chmod 600 config.yml keystore.jks
           cp ../icons/icon.png icon.png
