@@ -3,6 +3,7 @@
 //! of [`Effect`]s: things only Android can do (save a file, colour the bars,
 //! go back). The Kotlin side carries them out without deciding anything.
 
+use crate::adblock;
 use crate::color::{self, Rgba};
 use crate::i18n::Strings;
 use crate::media::{self, MediaError};
@@ -14,6 +15,7 @@ use crate::urls::{self, Navigation};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -96,6 +98,8 @@ pub struct App {
     overlay: Mutex<Overlay>,
     /// When the page last said "scrolled to top"; a quick second back press exits.
     exit_armed_at: Mutex<Option<Instant>>,
+    /// Ads hidden since the app started, shown in settings.
+    ads_hidden: AtomicU64,
 }
 
 #[derive(Deserialize)]
@@ -118,6 +122,11 @@ struct PageResultArgs {
     result: String,
     #[serde(default)]
     can_go_back: bool,
+}
+
+#[derive(Deserialize)]
+struct CountArgs {
+    count: u64,
 }
 
 #[derive(Deserialize)]
@@ -153,6 +162,7 @@ impl App {
             theme: Mutex::new(Rgba::TRANSPARENT),
             overlay: Mutex::new(Overlay::Closed),
             exit_armed_at: Mutex::new(None),
+            ads_hidden: AtomicU64::new(0),
         }
     }
 
@@ -164,6 +174,12 @@ impl App {
             "classify" => args::<UrlArgs>(a).map(|a| self.classify(&a.url)),
             "page_started" => Ok(self.page_started()),
             "page_scripts" => Ok(Reply::ok(scripts::enabled(&self.settings.get()), vec![])),
+            "adblock_rules" => Ok(Reply::ok(adblock::rules(&self.strings), vec![])),
+            "ads_hidden" => args::<CountArgs>(a).map(|a| {
+                // The page sends small batches; anything huge is a bug, not ads.
+                self.ads_hidden.fetch_add(a.count.min(1000), Ordering::Relaxed);
+                Reply::ok(Value::Null, vec![])
+            }),
             "settings_open" => Ok(self.settings_open()),
             "settings_event" => args::<EventArgs>(a).map(|a| self.settings_event(a.event)),
             "back_pressed" => Ok(self.back_pressed()),
@@ -207,6 +223,7 @@ impl App {
             strings: self.strings,
             identifier: &self.identifier,
             version: &self.version,
+            ads_hidden: self.ads_hidden.load(Ordering::Relaxed),
         }
         .render(overlay)
     }
@@ -463,6 +480,19 @@ mod tests {
         let files = call(&a, "page_scripts", json!({}))["value"].clone();
         assert_eq!(files[0], "scripts.js");
         assert!(files.as_array().unwrap().iter().any(|f| f == "reels_timeline.js"));
+    }
+
+    #[test]
+    fn adblock_rules_and_counter() {
+        let (a, _) = app(false);
+        let rules = call(&a, "adblock_rules", json!({}))["value"].clone();
+        assert!(rules["labels"].as_array().unwrap().iter().any(|l| l == "sponsored"));
+        assert_eq!(rules["placeholder"]["title"], "Ad blocked");
+        call(&a, "ads_hidden", json!({"count": 3}));
+        call(&a, "ads_hidden", json!({"count": 2}));
+        let html = call(&a, "settings_open", json!({}))["value"].as_str().unwrap().to_owned();
+        assert!(html.contains("5 hidden"));
+        assert!(call(&a, "ads_hidden", json!({}))["error"].is_string());
     }
 
     #[test]

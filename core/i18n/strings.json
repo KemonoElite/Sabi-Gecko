@@ -41,7 +41,10 @@
   "reels_timeline_title": "Reels timeline",
   "show_a_seek_bar_on_reels": "Show a seek bar on reels",
   "ublock_title": "uBlock Origin",
-  "ublock_sub": "Filter lists, rules and blocked elements"
+  "ublock_sub": "Filter lists, rules and blocked elements",
+  "ad_blocked_title": "Ad blocked",
+  "ad_blocked_sub": "Sponsored reel skipped",
+  "ads_hidden_count": "{n} hidden so far"
  },
  "ar": {
   "app_name": "Sabi",
@@ -77,7 +80,10 @@
   "reels_timeline_title": "شريط تقدم المقاطع",
   "show_a_seek_bar_on_reels": "إظهار شريط تقدم على مقاطع Reels",
   "ublock_title": "uBlock Origin",
-  "ublock_sub": "قوائم التصفية والقواعد والعناصر المحظورة"
+  "ublock_sub": "قوائم التصفية والقواعد والعناصر المحظورة",
+  "ad_blocked_title": "تم حظر الإعلان",
+  "ad_blocked_sub": "تم تخطي مقطع ريلز ممول",
+  "ads_hidden_count": "تم إخفاء {n} حتى الآن"
  },
  "bn": {
   "app_name": "Sabi",
@@ -113,7 +119,10 @@
   "reels_timeline_title": "রিলস টাইমলাইন",
   "show_a_seek_bar_on_reels": "রিলসে একটি সিক বার দেখান",
   "ublock_title": "uBlock Origin",
-  "ublock_sub": "ফিল্টার তালিকা, নিয়ম ও ব্লক করা উপাদান"
+  "ublock_sub": "ফিল্টার তালিকা, নিয়ম ও ব্লক করা উপাদান",
+  "ad_blocked_title": "বিজ্ঞাপন ব্লক করা হয়েছে",
+  "ad_blocked_sub": "স্পন্সরড রিল বাদ দেওয়া হয়েছে",
+  "ads_hidden_count": "এ পর্যন্ত {n}টি লুকানো হয়েছে"
  },
  "de": {
   "app_name": "Sabi",
@@ -149,7 +158,10 @@
   "reels_timeline_title": "Reels-Zeitleiste",
   "show_a_seek_bar_on_reels": "Eine Suchleiste in Reels anzeigen",
   "ublock_title": "uBlock Origin",
-  "ublock_sub": "Filterlisten, Regeln und blockierte Elemente"
+  "ublock_sub": "Filterlisten, Regeln und blockierte Elemente",
+  "ad_blocked_title": "Werbung blockiert",
+  "ad_blocked_sub": "Gesponsertes Reel übersprungen",
+  "ads_hidden_count": "bisher {n} ausgeblendet"
  },
  "es": {
   "app_name": "Sabi",
@@ -192,7 +204,10 @@
   "reels_timeline_title": "Línea de tiempo de Reels",
   "show_a_seek_bar_on_reels": "Mostrar una barra de progreso en los reels",
   "ublock_title": "uBlock Origin",
-  "ublock_sub": "Listas de filtros, reglas y elementos bloqueados"
+  "ublock_sub": "Listas de filtros, reglas y elementos bloqueados",
+  "ad_blocked_title": "Anuncio bloqueado",
+  "ad_blocked_sub": "Reel patrocinado omitido",
+  "ads_hidden_count": "{n} ocultos hasta ahora"
  },
  "fr": {
   "app_name": "Sabi",
@@ -228,7 +243,10 @@
   "reels_timeline_title": "Barre de lecture des Reels",
   "show_a_seek_bar_on_reels": "Afficher une barre de progression sur les reels",
   "ublock_title": "uBlock Origin",
-  "ublock_sub": "Listes de filtres, règles et éléments bloqués"
+  "ublock_sub": "Listes de filtres, règles et éléments bloqués",
+  "ad_blocked_title": "Publicité bloquée",
+  "ad_blocked_sub": "Reel sponsorisé ignoré",
+  "ads_hidden_count": "{n} masquées jusqu'ici"
  },
  "pt": {
   "app_name": "Sabi",
@@ -264,7 +282,10 @@
   "reels_timeline_title": "Linha do tempo dos Reels",
   "show_a_seek_bar_on_reels": "Mostrar uma barra de progresso nos reels",
   "ublock_title": "uBlock Origin",
-  "ublock_sub": "Listas de filtros, regras e elementos bloqueados"
+  "ublock_sub": "Listas de filtros, regras e elementos bloqueados",
+  "ad_blocked_title": "Anúncio bloqueado",
+  "ad_blocked_sub": "Reel patrocinado ignorado",
+  "ads_hidden_count": "{n} ocultados até agora"
  },
  "zh-TW": {
   "app_name": "Sabi",
@@ -300,6 +321,9 @@
   "reels_timeline_title": "Reels 時間軸",
   "show_a_seek_bar_on_reels": "在 Reels 上顯示進度條",
   "ublock_title": "uBlock Origin",
-  "ublock_sub": "過濾清單、規則與已封鎖的元素"
+  "ublock_sub": "過濾清單、規則與已封鎖的元素",
+  "ad_blocked_title": "已封鎖廣告",
+  "ad_blocked_sub": "已略過贊助的連續短片",
+  "ads_hidden_count": "目前已隱藏 {n} 則"
  }
 }

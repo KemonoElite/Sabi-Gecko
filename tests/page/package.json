@@ -1,0 +1,11 @@
+{
+  "name": "sabi-gecko-page-tests",
+  "private": true,
+  "description": "Runs the page scripts against mock Facebook pages in jsdom.",
+  "scripts": {
+    "test": "node adblock.test.js ../.. && node zoom.test.js ../.."
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.3"
+  }
+}

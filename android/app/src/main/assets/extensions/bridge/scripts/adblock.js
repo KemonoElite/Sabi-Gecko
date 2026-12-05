@@ -1,255 +1,246 @@
-(function() {
+// Hides Facebook's own ads: sponsored posts in the feed, sponsored reels,
+// and the ads in the desktop site's right column.
+//
+// uBlock Origin handles ad networks and trackers; these ads are ordinary
+// Facebook posts, so they're recognised here instead. How to recognise them
+// (labels, selectors) is decided by the Rust core (core/src/adblock.rs) and
+// put in the page as window.SabiAdRules by content.js before this runs. The
+// matching below mirrors is_feed_label / is_whole_label there, whose tests
+// are the spec.
+//
+// Ads are hidden with a data attribute and one stylesheet, never by removing
+// Facebook's elements, so Facebook's own code doesn't trip over them.
+(() => {
+  "use strict";
+  if (window.__sabiAdblock) return;
+  const R = window.SabiAdRules;
+  if (!R || !Array.isArray(R.labels)) return;
+  window.__sabiAdblock = true;
 
-    if (isDesktopMode()) {
-        (function() {
-          const selector = 'div.sponsored_ad, article[data-ft*="sponsored_ad"]';
+  // ---- Matching (see core/src/adblock.rs) ----
+  const LABELS = R.labels.slice();
+  const LABEL_SET = new Set(LABELS);
+  const SEP = new RegExp("[" + R.separators.replace(/[\\\]\[^-]/g, "\\$&") + "]");
+  const INVISIBLE = /[​-‍⁠﻿]/g;
 
-          const removeSponsored = (root = document) => {
-            root.querySelectorAll(selector).forEach(el => el.remove());
-          };
+  const normalize = (text) =>
+    String(text || "").replace(INVISIBLE, "").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
 
-          removeSponsored();
-
-          const observer = new MutationObserver(mutations => {
-            for (const mutation of mutations) {
-              for (const node of mutation.addedNodes) {
-                if (!(node instanceof HTMLElement)) continue;
-                if (node.matches(selector)) {
-                  node.remove();
-                } else {
-                  removeSponsored(node);
-                }
-              }
-            }
-          });
-          observer.observe(document.body, {
-            childList: true,
-            subtree: true
-          });
-        })();
-
-        return;
+  // Mobile feed header: the label is the last word(s) before the glyph.
+  const isFeedLabel = (text) => {
+    let cut = -1;
+    for (const m of R.marks) {
+      const i = text.indexOf(m);
+      if (i >= 0 && (cut < 0 || i < cut)) cut = i;
     }
+    if (cut < 0) return false;
+    return text
+      .slice(0, cut)
+      .split(SEP)
+      .map(normalize)
+      .some((part) => part && LABELS.some((l) => part === l || part.endsWith(" " + l)));
+  };
 
-    const sponsoredTexts = [
-        "Sponsored", "Ad", "Gesponsert", "Sponsorlu", "Sponsorowane",
-        "Ispoonsara godhameera", "Geborg", "Bersponsor", "Ditaja",
-        "Disponsori", "Giisponsoran", "Sponzorováno", "Sponsoreret",
-        "Publicidad", "May Sponsor", "Sponsorisée", "Sponsorisé", "Oipytyvôva",
-        "Ɗaukar Nayin", "Sponzorirano", "Uterwa inkunga", "Sponsorizzato",
-        "Imedhaminiwa", "Hirdetés", "Misy Mpiantoka", "Gesponsord",
-        "Sponset", "Patrocinado", "Sponsorizat", "Sponzorované",
-        "Sponsoroitu", "Sponsrat", "Được tài trợ", "Χορηγούμενη",
-        "Спонсорирано", "Спонзорирано", "Ивээн тэтгэсэн", "Реклама",
-        "Спонзорисано", "במימון", "سپانسرڈ", "دارای پشتیبانی مالی",
-        "ስፖንሰር የተደረገ", "प्रायोजित", "ተደረገ", "प", "স্পনসর্ড",
-        "ਪ੍ਰਯੋਜਿਤ", "પ્રાયોજિત", "ପ୍ରାୟୋଜିତ", "செய்யப்பட்ட செய்யப்பட்ட",
-        "చేయబడినది చేయబడినది", "ಪ್ರಾಯೋಜಿಸಲಾಗಿದೆ", "ചെയ്‌തത് ചെയ്‌തത്",
-        "ලද ලද ලද", "สนับสนุน สนับสนุน รับ สนับสนุน สนับสนุน",
-        "ကြော်ငြာ ကြော်ငြာ", "ឧបត្ថម្ភ ឧបត្ថម្ភ ឧបត្ថម្ភ", "광고",
-        "贊助", "赞助内容", "広告", "സ്‌പോൺസർ ചെയ്‌തത്",
-        "Anzeige","Peye","Oglas"
-    ];
+  // A label on its own (reels, desktop).
+  const isWholeLabel = (text) => {
+    let t = String(text || "");
+    for (const m of R.marks) t = t.split(m).join(" ");
+    const parts = t.split(SEP).map(normalize).filter(Boolean);
+    return (
+      parts.length > 0 &&
+      parts.some((p) => LABEL_SET.has(p)) &&
+      parts.every((p) => LABEL_SET.has(p) || [...p].length <= 1)
+    );
+  };
 
-    const specialChar = '󰞋';
+  // ---- Hiding ----
+  const ATTR = "data-sabi-ad";
+  const style = document.createElement("style");
+  style.textContent = `
+    [${ATTR}="post"] { display: none !important; }
+    [${ATTR}="reel"] { position: relative !important; pointer-events: none !important; user-select: none !important; }
+    [${ATTR}="reel"] > * { visibility: hidden !important; }
+    [${ATTR}="reel"]::after {
+      content: attr(data-sabi-ad-title) "\\A" attr(data-sabi-ad-sub);
+      white-space: pre-line; position: absolute; inset: 0; z-index: 1;
+      display: flex; align-items: center; justify-content: center; text-align: center;
+      padding: 20px; box-sizing: border-box;
+      background: linear-gradient(135deg, #1a1a1a 0%, #000 100%);
+      color: #888; font: 600 16px/1.6 system-ui, -apple-system, Roboto, sans-serif;
+    }`;
+  (document.head || document.documentElement).appendChild(style);
 
-    const sponsoredRegex = new RegExp(`(${sponsoredTexts.join('|')})\\s*${specialChar}`, 'i');
+  // Tells the app in small batches how many were hidden (settings shows it).
+  let unreported = 0;
+  let reportTimer = 0;
+  const counted = () => {
+    unreported++;
+    if (reportTimer) return;
+    reportTimer = setTimeout(() => {
+      reportTimer = 0;
+      const n = unreported;
+      unreported = 0;
+      try {
+        window.AdblockBridge.onAdsHidden(n);
+      } catch (_) {}
+    }, 2000);
+  };
 
-    function hideSponsoredContent(config) {
-        const { selector, textSelector } = config;
-        const containers = document.querySelectorAll(selector);
+  const mark = (el, kind) => {
+    if (!el || el.hasAttribute(ATTR)) return false;
+    el.setAttribute(ATTR, kind);
+    counted();
+    return true;
+  };
 
-        containers.forEach(container => {
-            const spans = container.querySelectorAll(textSelector);
-            for (const span of spans) {
-                if (sponsoredRegex.test(span.textContent)) {
-                    container.style.display = 'none';
-                    break;
-                }
-            }
-        });
-    }
-
-    const configs = [
-        {
-            selector: 'div[data-type="vscroller"] div[data-tracking-duration-id]:has(> div[data-focusable="true"] div[data-mcomponent*="TextArea"] .native-text > span)',
-            textSelector: '.native-text > span'
-        },
-        {
-            selector: 'div[data-status-bar-color] > div[data-mcomponent="MContainer"] > div[data-mcomponent="MContainer"]',
-            textSelector: 'div[data-mcomponent="TextArea"] .native-text > span'
-        },
-        {
-            selector: 'div[data-mcomponent="MContainer"].m.bg-s3 div[data-mcomponent="MContainer"]',
-            textSelector: 'div[data-mcomponent="TextArea"] .native-text > span'
-        },
-    ];
-
-    function hideAllAds() { configs.forEach(hideSponsoredContent); }
-
-    hideAllAds();
-
-    const observer = new MutationObserver(hideAllAds);
-    observer.observe(document.body, { childList: true, subtree: true });
-
-    function containsSponsoredText(text) {
-        const lowerText = text.toLowerCase();
-        return sponsoredTexts.some(word => {
-            const lowerWord = word.toLowerCase();
-            // Use word boundary regex to match whole words only
-            const wordBoundaryRegex = new RegExp(`\\b${lowerWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
-            return wordBoundaryRegex.test(lowerText);
-        });
-    }
-
-
-    function removeReelAds(root = document) {
-        const containers = root.querySelectorAll('div.vertically-snappable');
-
-        let hiddenCount = 0;
-        containers.forEach((container, index) => {
-            // Skip if already hidden
-            if (container.dataset.adHidden === 'true') {
-                return;
-            }
-
-            const spans = container.querySelectorAll('span');
-
-            for (const span of spans) {
-                const text = span.textContent;
-
-                if (containsSponsoredText(text)) {
-
-                    // Mark as hidden to prevent re-processing
-                    container.dataset.adHidden = 'true';
-
-                    // Completely empty the container but keep it in DOM for scroll snap
-                    container.innerHTML = '';
-
-                    // Add a styled message for blocked ad
-                    const messageDiv = document.createElement('div');
-                    messageDiv.style.cssText = `
-                        display: flex;
-                        flex-direction: column;
-                        align-items: center;
-                        justify-content: center;
-                        height: 100%;
-                        width: 100%;
-                        background: linear-gradient(135deg, #1a1a1a 0%, #000000 100%);
-                        color: #666;
-                        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-                        text-align: center;
-                        padding: 20px;
-                        box-sizing: border-box;
-                    `;
-
-                    const icon = document.createElement('div');
-                    icon.style.cssText = `
-                        font-size: 48px;
-                        margin-bottom: 16px;
-                        opacity: 0.6;
-                    `;
-                    icon.textContent = '🚫';
-
-                    const title = document.createElement('div');
-                    title.style.cssText = `
-                        font-size: 18px;
-                        font-weight: 600;
-                        margin-bottom: 8px;
-                        color: #888;
-                    `;
-                    title.textContent = 'Ad Blocked';
-
-                    const subtitle = document.createElement('div');
-                    subtitle.style.cssText = `
-                        font-size: 14px;
-                        color: #555;
-                        line-height: 1.4;
-                    `;
-                    subtitle.textContent = 'Sponsored content was removed';
-
-                    messageDiv.appendChild(icon);
-                    messageDiv.appendChild(title);
-                    messageDiv.appendChild(subtitle);
-                    container.appendChild(messageDiv);
-
-                    // Make container non-interactive
-                    container.style.pointerEvents = 'none';
-                    container.style.userSelect = 'none';
-
-                    // Set up intersection observer to auto-scroll when this ad comes into view
-                    setupAutoScroll(container);
-
-                    hiddenCount++;
-                    break;
-                }
-            }
-        });
-    }
-
-    // Auto-scroll past hidden ads when they come into view
-    function setupAutoScroll(container) {
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting && entry.intersectionRatio > 0.5) {
-                    // Find next non-hidden reel (skip all consecutive hidden ads)
-                    let nextReel = container.nextElementSibling;
-                    let skippedCount = 0;
-
-                    while (nextReel && nextReel.dataset.adHidden === 'true') {
-                        nextReel = nextReel.nextElementSibling;
-                        skippedCount++;
-                    }
-
-                    if (nextReel) {
-                        // Use a more aggressive scroll approach
-                        setTimeout(() => {
-                            // Scroll with center alignment for better distance
-                            nextReel.scrollIntoView({
-                                behavior: 'smooth',
-                                block: 'center',
-                                inline: 'nearest'
-                            });
-
-                            // Additional scroll push after a short delay to ensure we're past the ad
-                            setTimeout(() => {
-                                window.scrollBy({
-                                    top: 100,
-                                    behavior: 'smooth'
-                                });
-                            }, 200);
-                        }, 100);
-                    }
-
-                    // Unobserve after scrolling once
-                    observer.unobserve(container);
-                }
-            });
-        }, {
-            threshold: 0.5 // Trigger when 50% of the ad is visible
-        });
-
-        observer.observe(container);
-    }
-
-    // Initial cleanup
-    removeReelAds();
-
-    // Watch for dynamically added reel ads
-    const reelObserver = new MutationObserver(mutations => {
-        for (const mutation of mutations) {
-            for (const node of mutation.addedNodes) {
-                if (!(node instanceof HTMLElement)) continue;
-
-                // Check if the added node is a vertically-snappable container or contains one
-                if (node.matches('div.vertically-snappable')) {
-                    removeReelAds(node.parentElement || document);
-                } else if (node.querySelector('div.vertically-snappable')) {
-                    removeReelAds(node);
-                }
-            }
+  // ---- Mobile site ----
+  const scanMobileFeed = () => {
+    for (const { container, text } of R.mobile_feed) {
+      let boxes;
+      try {
+        boxes = document.querySelectorAll(container);
+      } catch (_) {
+        continue; // a selector this engine doesn't support
+      }
+      for (const box of boxes) {
+        if (box.hasAttribute(ATTR) || box.closest(`[${ATTR}]`)) continue;
+        for (const span of box.querySelectorAll(text)) {
+          if (isFeedLabel(span.textContent)) {
+            mark(box, "post");
+            break;
+          }
         }
-    });
+      }
+    }
+  };
 
-    reelObserver.observe(document.body, { childList: true, subtree: true });
+  // A blocked reel: silence it, then move on to the next real one.
+  const silence = (reel) => {
+    for (const v of reel.querySelectorAll("video")) {
+      try {
+        v.muted = true;
+        v.pause();
+      } catch (_) {}
+      v.addEventListener("play", () => v.pause());
+    }
+  };
+  const skipPast = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting || entry.intersectionRatio <= 0.5) continue;
+        skipPast.unobserve(entry.target);
+        let next = entry.target.nextElementSibling;
+        while (next && next.getAttribute(ATTR) === "reel") next = next.nextElementSibling;
+        if (!next) continue;
+        // As in Nobook: scroll to the next reel, then nudge past the snap point.
+        setTimeout(() => {
+          next.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+          setTimeout(() => window.scrollBy({ top: 100, behavior: "smooth" }), 200);
+        }, 100);
+      }
+    },
+    { threshold: 0.5 }
+  );
+
+  const scanReels = () => {
+    for (const reel of document.querySelectorAll(R.mobile_reel)) {
+      if (reel.hasAttribute(ATTR)) {
+        silence(reel); // Facebook may have added the video since
+        continue;
+      }
+      for (const span of reel.querySelectorAll("span")) {
+        if (span.childElementCount === 0 && isWholeLabel(span.textContent)) {
+          reel.setAttribute("data-sabi-ad-title", R.placeholder.title);
+          reel.setAttribute("data-sabi-ad-sub", R.placeholder.sub);
+          mark(reel, "reel");
+          silence(reel);
+          skipPast.observe(reel);
+          break;
+        }
+      }
+    }
+  };
+
+  // ---- Desktop site ----
+  const isAdLink = (a) => {
+    try {
+      return a.matches(R.desktop_ad_links);
+    } catch (_) {
+      return false;
+    }
+  };
+
+  // The feed post around an ad; otherwise the largest box holding only ads.
+  const hideAround = (el) => {
+    let unit = el.closest(R.desktop_units);
+    if (unit) {
+      for (let up = unit.parentElement && unit.parentElement.closest(R.desktop_units); up; up = up.parentElement && up.parentElement.closest(R.desktop_units)) {
+        unit = up;
+      }
+      return mark(unit, "post");
+    }
+    let box = el;
+    for (let i = 0; i < 12; i++) {
+      const parent = box.parentElement;
+      if (!parent || parent.matches(R.desktop_stops)) break;
+      if ([...parent.querySelectorAll("a[href]")].some((a) => !isAdLink(a))) break;
+      box = parent;
+    }
+    return mark(box, "post");
+  };
+
+  const labelledAsAd = (unit) => {
+    for (const el of unit.querySelectorAll("[aria-labelledby]")) {
+      const text = el
+        .getAttribute("aria-labelledby")
+        .split(/\s+/)
+        .map((id) => {
+          const ref = id && document.getElementById(id);
+          return ref ? ref.textContent : "";
+        })
+        .join(" ");
+      if (isWholeLabel(text)) return true;
+    }
+    for (const el of unit.querySelectorAll("a[aria-label], span[aria-label]")) {
+      if (isWholeLabel(el.getAttribute("aria-label"))) return true;
+    }
+    return false;
+  };
+
+  const scanDesktop = () => {
+    for (const el of document.querySelectorAll(R.desktop_legacy)) mark(el, "post");
+    for (const a of document.querySelectorAll(R.desktop_ad_links)) {
+      if (!a.closest(`[${ATTR}]`)) hideAround(a);
+    }
+    for (const unit of document.querySelectorAll(R.desktop_units)) {
+      if (!unit.closest(`[${ATTR}]`) && labelledAsAd(unit)) hideAround(unit);
+    }
+  };
+
+  // ---- Running ----
+  const desktop = typeof window.isDesktopMode === "function" ? window.isDesktopMode() : /^www\./.test(location.hostname);
+  const scan = () => {
+    try {
+      if (desktop) {
+        scanDesktop();
+      } else {
+        scanMobileFeed();
+        scanReels();
+      }
+    } catch (e) {
+      console.warn("Sabi Gecko adblock:", e);
+    }
+  };
+
+  // Facebook changes the page constantly; scan at most four times a second.
+  let scanTimer = 0;
+  new MutationObserver(() => {
+    if (!scanTimer) {
+      scanTimer = setTimeout(() => {
+        scanTimer = 0;
+        scan();
+      }, 250);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  scan();
 })();

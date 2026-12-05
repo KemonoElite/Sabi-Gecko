@@ -151,6 +151,8 @@ pub struct Screen<'a> {
     pub strings: Strings,
     pub identifier: &'a str,
     pub version: &'a str,
+    /// Ads the page has hidden since the app started.
+    pub ads_hidden: u64,
 }
 
 fn esc(s: &str) -> String {
@@ -177,6 +179,16 @@ impl Screen<'_> {
         esc(self.strings.get(key))
     }
 
+    /// The line under a row's title, already escaped.
+    fn sub(&self, key: &str, sub: &str) -> String {
+        let text = self.t(sub);
+        if key == "remove_ads" && self.settings.remove_ads && self.ads_hidden > 0 {
+            let count = self.t("ads_hidden_count").replace("{n}", &self.ads_hidden.to_string());
+            return format!("{text} · {count}");
+        }
+        text
+    }
+
     fn toggle_row(&self, out: &mut String, key: &str, icon: Option<&str>, title: &str, sub: Option<&str>) {
         let on = self.settings.get(key).unwrap_or(false);
         let disabled = key == "desktop_layout" && self.auto_desktop;
@@ -185,7 +197,7 @@ impl Screen<'_> {
             r#"<button class="row" data-event="toggle" data-key="{key}" role="switch" aria-checked="{on}" aria-disabled="{disabled}">{icon}<span class="txt"><div class="title">{title}</div>{sub}</span><span class="switch{cls}"></span></button>"#,
             icon = icon.map(svg).unwrap_or_default(),
             title = self.t(title),
-            sub = sub.map(|s| format!(r#"<div class="sub">{}</div>"#, self.t(s))).unwrap_or_default(),
+            sub = sub.map(|s| format!(r#"<div class="sub">{}</div>"#, self.sub(key, s))).unwrap_or_default(),
             cls = if on { " on" } else { "" },
         );
     }
@@ -246,7 +258,17 @@ mod tests {
     use super::*;
 
     fn screen(settings: &Settings, auto_desktop: bool) -> Screen<'_> {
-        Screen { settings, auto_desktop, strings: Strings::for_locale("en"), identifier: "id", version: "0.1.0" }
+        Screen { settings, auto_desktop, strings: Strings::for_locale("en"), identifier: "id", version: "0.1.0", ads_hidden: 0 }
+    }
+
+    #[test]
+    fn shows_how_many_ads_were_hidden() {
+        let s = Settings::default();
+        let html = Screen { ads_hidden: 12, ..screen(&s, false) }.render(Overlay::Main);
+        assert!(html.contains("Hide sponsored ads from feed · 12 hidden"));
+        assert!(!screen(&s, false).render(Overlay::Main).contains("hidden<"));
+        let off = Settings { remove_ads: false, ..Default::default() };
+        assert!(!Screen { ads_hidden: 12, ..screen(&off, false) }.render(Overlay::Main).contains("12 hidden"));
     }
 
     #[test]

@@ -4,6 +4,7 @@
 //! extension; everything that decides something lives here. The interface
 //! is one call, `command + JSON arguments → JSON reply`, see [`app::App`].
 
+mod adblock;
 pub mod app;
 mod color;
 mod i18n;
