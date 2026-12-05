@@ -1,0 +1,135 @@
+{
+  "repo": {
+    "timestamp": 1796446273000,
+    "version": 20002,
+    "name": "Sabi Gecko",
+    "icon": "icon.png",
+    "address": "https://kemonoelite.github.io/Sabi-Gecko/repo",
+    "description": "Sabi Gecko, a lightweight Facebook client with uBlock Origin. Every APK here is built from https://github.com/KemonoElite/sabi-gecko by GitHub Actions."
+  },
+  "requests": {
+    "install": [],
+    "uninstall": []
+  },
+  "apps": [
+    {
+      "antiFeatures": [
+        "NonFreeNet"
+      ],
+      "authorName": "KemonoElite",
+      "categories": [
+        "Internet"
+      ],
+      "changelog": "https://github.com/KemonoElite/sabi-gecko/releases",
+      "suggestedVersionCode": "1001",
+      "description": "Sabi Gecko shows Facebook in Mozilla's GeckoView engine, with uBlock Origin\nbuilt in, and the logic written in Rust.\n\n* uBlock Origin with its filter lists, rules and element picker\n* Blocks sponsored posts\n* Hides suggested posts, reels, stories, people you may know and groups (each optional)\n* Downloads photos and videos, named after the creator and post, with the caption and hashtags in the file\n* Copies images to the clipboard\n* Seek bar on reels\n* Desktop layout, immersive mode, sticky navigation bar, AMOLED black theme\n\nEach release bundles the newest GeckoView and uBlock Origin.",
+      "issueTracker": "https://github.com/KemonoElite/sabi-gecko/issues",
+      "license": "GPL-3.0-only",
+      "name": "Sabi Gecko",
+      "sourceCode": "https://github.com/KemonoElite/sabi-gecko",
+      "summary": "Lightweight Facebook client with uBlock Origin built in",
+      "webSite": "https://github.com/KemonoElite/sabi-gecko",
+      "added": 1796178983000,
+      "packageName": "io.github.kemonoelite.sabigecko",
+      "lastUpdated": 1796446268000
+    }
+  ],
+  "packages": {
+    "io.github.kemonoelite.sabigecko": [
+      {
+        "added": 1796446268000,
+        "apkName": "io.github.kemonoelite.sabigecko_1001.apk",
+        "hash": "3a4438d91d3b16c4f9eb16378c9a43f47f5c03db19b0eb21a453d70946eabda3",
+        "hashType": "sha256",
+        "minSdkVersion": 26,
+        "nativecode": [
+          "arm64-v8a"
+        ],
+        "packageName": "io.github.kemonoelite.sabigecko",
+        "sig": "a8ca97515e5cb800fa8755de3dc33616",
+        "signer": "10c9b8f9bb4bc9e3a2522ece19d9050313e732b69bdfb331f236041781aaede5",
+        "size": 104151367,
+        "targetSdkVersion": 35,
+        "uses-permission": [
+          [
+            "android.permission.INTERNET",
+            null
+          ],
+          [
+            "android.permission.WRITE_EXTERNAL_STORAGE",
+            28
+          ],
+          [
+            "android.permission.ACCESS_NETWORK_STATE",
+            null
+          ],
+          [
+            "android.permission.WAKE_LOCK",
+            null
+          ],
+          [
+            "android.permission.MODIFY_AUDIO_SETTINGS",
+            null
+          ],
+          [
+            "io.github.kemonoelite.sabigecko.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            null
+          ],
+          [
+            "android.permission.READ_EXTERNAL_STORAGE",
+            28
+          ]
+        ],
+        "versionCode": 1001,
+        "versionName": "0.1.1"
+      },
+      {
+        "added": 1796178983000,
+        "apkName": "io.github.kemonoelite.sabigecko_1000.apk",
+        "hash": "b45130d6cbe38b54b859688215ad43271194cfc8dcb50a453d181577bfd337cc",
+        "hashType": "sha256",
+        "minSdkVersion": 26,
+        "nativecode": [
+          "arm64-v8a"
+        ],
+        "packageName": "io.github.kemonoelite.sabigecko",
+        "sig": "a8ca97515e5cb800fa8755de3dc33616",
+        "signer": "10c9b8f9bb4bc9e3a2522ece19d9050313e732b69bdfb331f236041781aaede5",
+        "size": 104212807,
+        "targetSdkVersion": 35,
+        "uses-permission": [
+          [
+            "android.permission.INTERNET",
+            null
+          ],
+          [
+            "android.permission.WRITE_EXTERNAL_STORAGE",
+            28
+          ],
+          [
+            "android.permission.ACCESS_NETWORK_STATE",
+            null
+          ],
+          [
+            "android.permission.WAKE_LOCK",
+            null
+          ],
+          [
+            "android.permission.MODIFY_AUDIO_SETTINGS",
+            null
+          ],
+          [
+            "io.github.kemonoelite.sabigecko.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            null
+          ],
+          [
+            "android.permission.READ_EXTERNAL_STORAGE",
+            28
+          ]
+        ],
+        "versionCode": 1000,
+        "versionName": "0.1.0"
+      }
+    ]
+  }
+}

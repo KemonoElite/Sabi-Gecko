@@ -1,0 +1,31 @@
+{
+  "repo": {
+    "name": {
+      "en-US": "Sabi Gecko (older versions)"
+    },
+    "description": {
+      "en-US": "Older Sabi Gecko releases, kept for downgrading."
+    },
+    "icon": {
+      "en-US": {
+        "name": "/icons/icon.png",
+        "sha256": "19560752304b45632a833991a01e00089836f217832299ba56e6e0608095ed5e",
+        "size": 10538
+      }
+    },
+    "address": "https://kemonoelite.github.io/Sabi-Gecko/archive",
+    "timestamp": 1796446270000,
+    "antiFeatures": {
+      "NonFreeNet": {
+        "name": {
+          "en-US": "Non-Free Network Services"
+        },
+        "description": {
+          "en-US": "This app promotes or depends entirely on a non-free network service."
+        }
+      }
+    },
+    "categories": {}
+  },
+  "packages": {}
+}
