@@ -26,7 +26,8 @@ import org.mozilla.geckoview.GeckoView
  */
 class UblockPopup(
     private val activity: MainActivity,
-    private val parent: FrameLayout,
+    /** Where the sheet goes: MainActivity's container, over the page. */
+    private val host: FrameLayout,
     private val prompts: Prompts,
 ) {
     private var session: GeckoSession? = null
@@ -106,19 +107,20 @@ class UblockPopup(
             )
             addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         }
+        // Leave the top of Facebook's page in sight, like a bottom sheet.
+        val sheetTop = maxOf((host.height * 0.15f).toInt(), (48 * dp).toInt())
         val scrim = FrameLayout(activity).apply {
             setBackgroundColor(0x99000000.toInt())
             isClickable = true
             setOnClickListener { close() }
-            // Leave the top of Facebook's page in sight, like a bottom sheet.
             addView(
                 sheet,
                 FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.BOTTOM).apply {
-                    topMargin = maxOf((parent.height * 0.15f).toInt(), (48 * dp).toInt())
+                    topMargin = sheetTop
                 },
             )
         }
-        parent.addView(scrim, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        host.addView(scrim, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         session = s
         root = scrim
         return s
@@ -130,7 +132,7 @@ class UblockPopup(
         root = null
         val s = session
         session = null
-        parent.removeView(r)
+        host.removeView(r)
         s?.close()
         return true
     }
