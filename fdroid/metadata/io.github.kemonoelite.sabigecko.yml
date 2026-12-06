@@ -17,12 +17,14 @@ Description: |-
   Sabi Gecko shows Facebook in Mozilla's GeckoView engine, with uBlock Origin
   built in, and the logic written in Rust.
 
-  * uBlock Origin with its filter lists, rules and element picker
-  * Blocks sponsored posts
+  * uBlock Origin with its filter lists and rules, plus its popup for the page:
+    turn it off for a site, or pick and zap elements to block
+  * Blocks Facebook's own ads: sponsored posts, sponsored reels and the desktop site's ad column
   * Hides suggested posts, reels, stories, people you may know and groups (each optional)
   * Downloads photos and videos, named after the creator and post, with the caption and hashtags in the file
   * Copies images to the clipboard
   * Seek bar on reels
   * Desktop layout, immersive mode, sticky navigation bar, AMOLED black theme
+  * Stays upright so Facebook doesn't reload; full-screen videos turn by themselves
 
   Each release bundles the newest GeckoView and uBlock Origin.

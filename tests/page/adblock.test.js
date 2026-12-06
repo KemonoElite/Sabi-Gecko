@@ -15,7 +15,9 @@ const RULES = JSON.parse(fs.readFileSync(path.join(__dirname, "rules.json"), "ut
 const M = "\u{f0788}";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function run(name, { desktop = false, html, check, rules = RULES }) {
+// `alone`: adblock.js without scripts.js, as content.js starts it while the
+// page is still loading. `before` runs on the page first.
+async function run(name, { desktop = false, html, check, rules = RULES, alone = false, before }) {
   // Errors from adblock.js fail the test; scripts.js's observers complain
   // after the window is closed, which is only this harness.
   const errors = [];
@@ -39,7 +41,8 @@ async function run(name, { desktop = false, html, check, rules = RULES }) {
   const reported = [];
   w.AdblockBridge = { onAdsHidden: (n) => reported.push(n) };
   if (rules) w.SabiAdRules = rules;
-  w.eval(fs.readFileSync(path.join(scripts, "scripts.js"), "utf8") + "\n//# sourceURL=scripts.js");
+  if (before) before(w);
+  if (!alone) w.eval(fs.readFileSync(path.join(scripts, "scripts.js"), "utf8") + "\n//# sourceURL=scripts.js");
   w.eval(fs.readFileSync(path.join(scripts, "adblock.js"), "utf8") + "\n//# sourceURL=adblock.js");
   await check({ w, d: w.document, reported, observed, ad: (id) => w.document.getElementById(id).getAttribute("data-sabi-ad") });
   await wait(300);
@@ -155,6 +158,51 @@ const vPost = (id, header) => `
     async check({ ad }) {
       assert.equal(ad("a"), "post");
       assert.equal(ad("b"), null);
+    },
+  });
+
+  await run("early start: before scripts.js and before <head>, feed arrives later", {
+    alone: true,
+    html: "",
+    before(w) {
+      w.document.head.remove();
+      w.document.body.remove();
+    },
+    async check({ w, d, ad }) {
+      assert.equal(typeof w.isDesktopMode, "undefined", "scripts.js hasn't run");
+      assert.ok(d.querySelector("style"), "the stylesheet went in without a <head>");
+      const body = d.createElement("body");
+      d.documentElement.appendChild(body);
+      body.innerHTML = `<div data-status-bar-color="#fff"><div data-mcomponent="MContainer">${mPost("early", `Sponsored · ${M}`)}${mPost("fine", `1h · ${M}`)}</div></div>`;
+      await wait(300);
+      assert.equal(ad("early"), "post");
+      assert.equal(ad("fine"), null);
+      assert.equal(d.defaultView.getComputedStyle(d.getElementById("early")).display, "none");
+    },
+  });
+
+  await run("early start on the desktop site: told apart by <html id>, not scripts.js", {
+    alone: true,
+    desktop: true,
+    html: `<div role="feed" id="feed"></div>`,
+    async check({ d, ad }) {
+      d.getElementById("feed").innerHTML = `<div aria-posinset="1" id="dp"><a href="https://shop.example/" attributionsrc="/privacy_sandbox/x">Shop</a></div>`;
+      await wait(300);
+      assert.equal(ad("dp"), "post");
+    },
+  });
+
+  await run("an ad after a quiet spell is hidden before the page paints", {
+    html: `<div data-status-bar-color="#fff"><div data-mcomponent="MContainer" id="feed"></div></div>`,
+    async check({ d, ad }) {
+      await wait(300); // quiet spell since the first scan
+      d.getElementById("feed").insertAdjacentHTML("beforeend", mPost("now", `Sponsored ${M}`));
+      await Promise.resolve(); // MutationObserver callbacks run as microtasks, before any paint
+      assert.equal(ad("now"), "post");
+      // A burst right after is still caught, in the next slot.
+      d.getElementById("feed").insertAdjacentHTML("beforeend", mPost("burst", `Sponsored ${M}`));
+      await wait(300);
+      assert.equal(ad("burst"), "post");
     },
   });
 

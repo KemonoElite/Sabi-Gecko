@@ -18,7 +18,8 @@ core/                         Rust: everything that decides something
   src/naming.rs, media.rs     download names, MP4/PNG tags, clipboard images
   src/jni_api.rs              the two functions Kotlin calls
 android/                      Kotlin shell around GeckoView
-  app/src/main/java/…/        MainActivity, Effects, Prompts, Gecko, UblockActivity
+  app/src/main/java/…/        MainActivity, Effects, Prompts, Gecko,
+                              UblockActivity (uBlock's pages), UblockPopup (its popup)
   app/src/main/assets/extensions/
     bridge/                   Sabi Gecko's own built-in extension
       content.js              page bridges, settings screen, back button
@@ -42,7 +43,17 @@ decides nothing itself.
 Two layers, both on by default:
 
 * **uBlock Origin** blocks ad networks and trackers on every page, with its
-  usual filter lists. Its dashboard is under *Settings → uBlock Origin*.
+  usual filter lists. Two ways in from Sabi Gecko's settings:
+  * *uBlock Origin on this page* opens its popup, as its toolbar button would
+    in Firefox, as a sheet over Facebook: the big switch that turns it off
+    for the site, the blocked count, per-site switches, and the **element
+    picker** and **zapper**. Settings close first, so the picker lands on
+    Facebook's page. Back or a tap above the sheet closes it.
+  * *uBlock Origin* opens its dashboard: filter lists, your filters, rules.
+  Pages uBlock opens as tabs (logger, filter list viewer) open in the same
+  screen as the dashboard; web links open in the browser. The app tells
+  GeckoView that Facebook's page is the active tab, which is what the popup
+  and picker act on.
 * **Sabi Gecko's own blocker** (*Settings → Remove ads*) hides Facebook's own
   ads, which no filter list catches reliably because they're ordinary posts
   served by Facebook: sponsored posts in the feed, sponsored reels (replaced
@@ -52,12 +63,31 @@ Two layers, both on by default:
   `scripts/adblock.js` applies it in the page. Ads are hidden with a data
   attribute and a stylesheet, never removed, so Facebook's code keeps
   working. Settings shows how many it has hidden since the app opened.
+  It starts as soon as the page starts loading (the other page scripts wait
+  for the page to load), and checks each change to the page before it's
+  painted, so an ad isn't seen even briefly. Facebook changes the page
+  constantly, so after the first check of a burst it checks at most four
+  times a second.
 
 When Facebook changes its markup and ads come back, the fix usually goes in
 `core/src/adblock.rs`, with a case added to `tests/page/adblock.test.js`.
 
 Kotlin is only needed where Android requires it: GeckoView, the window and
 system bars, MediaStore, the clipboard and file pickers.
+
+## Screen rotation
+
+Facebook's site reloads when the screen turns, and lands back on the feed
+(Firefox has the same problem on Facebook), so the app stays upright on
+phones. When a video goes full screen, GeckoView reports its size: a wide
+video turns the screen to landscape, even with auto-rotate off, as video
+apps do; a tall one (reels) stays upright; when the size isn't known, the
+phone's own auto-rotate setting decides. Leaving full screen turns the app
+upright again.
+
+*Settings → Rotate with device* lets the app turn freely instead (and, as
+before, starting the app sideways then switches to the desktop layout).
+Tablets always turn freely; there the switch shows on and greyed out.
 
 ## Building
 
@@ -102,6 +132,15 @@ unzip -o /tmp/ublock/*.xpi -d android/app/src/main/assets/extensions/ublock
 (cd android && ./gradlew assembleDebug)
 ```
 
+Tests, as CI runs them:
+
+```sh
+cargo test --workspace
+cargo run -q -p sabi-core --example adblock_rules > tests/page/rules.json
+cargo run -q -p sabi-core --example adblock_rules de > tests/page/rules_de.json
+(cd tests/page && npm ci && npm test)
+```
+
 ## F-Droid repo
 
 Same setup as Sabi's. Once the signing secrets are in place and the first tag
@@ -124,8 +163,7 @@ download buttons, …) only know the one Chrome gets.
 Settings: the gear button next to Facebook's own buttons, or long-press the
 app icon and pick **Settings**, which works even if the gear is missing.
 
-Not done yet: notifications, Messenger calls (camera/microphone are refused),
-the per-site uBlock Origin popup (its full dashboard is under Settings).
+Not done yet: notifications, Messenger calls (camera/microphone are refused).
 
 ## License
 

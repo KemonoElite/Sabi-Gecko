@@ -1,6 +1,7 @@
 package io.github.kemonoelite.sabigecko
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
@@ -22,6 +23,7 @@ import org.mozilla.geckoview.GeckoSession.NavigationDelegate.LoadRequest
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.WebExtension
 import java.util.concurrent.Executors
 
@@ -29,7 +31,7 @@ import java.util.concurrent.Executors
  * Facebook in GeckoView. Asks the Rust core what to do at every step and
  * runs the effects it returns (see Effects).
  */
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), Gecko.PopupHost {
     lateinit var session: GeckoSession
         private set
 
@@ -37,6 +39,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var geckoView: GeckoView
     private lateinit var effects: Effects
     private lateinit var prompts: Prompts
+    private lateinit var ublockPopup: UblockPopup
 
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -50,6 +53,11 @@ class MainActivity : ComponentActivity() {
     private var lightBars = false
     private var immersive = false
 
+    /** Turn with the phone (the setting, or a tablet); else stay upright. */
+    private var rotateFree = true
+    /** The full-screen video is wider than tall; null when not known. */
+    private var videoWide: Boolean? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         effects = Effects(this)
@@ -62,6 +70,7 @@ class MainActivity : ComponentActivity() {
         geckoView = GeckoView(this)
         container.addView(geckoView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(container)
+        ublockPopup = UblockPopup(this, container, prompts)
         ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
             val sys = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
@@ -86,8 +95,10 @@ class MainActivity : ComponentActivity() {
         session.contentDelegate = content
         session.permissionDelegate = permissions
         session.promptDelegate = prompts
+        session.mediaSessionDelegate = media
         session.open(runtime)
         geckoView.setSession(session)
+        Gecko.setPopupHost(this)
 
         effects.run(start)
         if (intent?.action == ACTION_SETTINGS) settingsWanted = true
@@ -136,7 +147,16 @@ class MainActivity : ComponentActivity() {
         if (intent.action == ACTION_SETTINGS) openSettings()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // This is the tab extensions see as current: uBlock Origin's popup,
+        // element picker and per-site switch act on it.
+        Gecko.runtime(this).webExtensionController.setTabActive(session, true)
+    }
+
     override fun onDestroy() {
+        ublockPopup.close()
+        Gecko.setPopupHost(null)
         session.close()
         super.onDestroy()
     }
@@ -168,6 +188,29 @@ class MainActivity : ComponentActivity() {
         }
         container.setBackgroundColor(if (fullScreen) Color.BLACK else barColor)
         ViewCompat.requestApplyInsets(container)
+    }
+
+    /**
+     * Facebook's site reloads, back to the feed, when the screen turns. So
+     * unless [free], the app stays upright and only a full-screen video
+     * turns: to landscape when it's wide, even with auto-rotate off (as
+     * video apps do); not at all when it's tall (reels); as the phone's own
+     * auto-rotate setting allows when its size isn't known.
+     */
+    fun setRotation(free: Boolean) {
+        rotateFree = free
+        applyOrientation()
+    }
+
+    private fun applyOrientation() {
+        val wanted = when {
+            rotateFree -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            !fullScreen -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            videoWide == true -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            videoWide == false -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        }
+        if (requestedOrientation != wanted) requestedOrientation = wanted
     }
 
     fun setDesktop(desktop: Boolean, userAgent: String) {
@@ -206,9 +249,32 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    // ---- uBlock Origin's popup ---------------------------------------------
+
+    /** As if its toolbar button were tapped; GeckoView then calls [showExtensionPopup]. */
+    fun openUblockPopup() {
+        val action = Gecko.ublockAction
+        if (Gecko.ublock == null || action == null) {
+            effects.toast(Core.text("ublock_unavailable"))
+            return
+        }
+        Gecko.runtime(this).webExtensionController.setTabActive(session, true)
+        action.click()
+    }
+
+    override fun showExtensionPopup(toggle: Boolean): GeckoSession? {
+        if (isDestroyed) return null
+        if (toggle && ublockPopup.isOpen) {
+            ublockPopup.close()
+            return null
+        }
+        return ublockPopup.open(Gecko.runtime(this))
+    }
+
     // ---- Back button --------------------------------------------------------
 
     private fun back() {
+        if (ublockPopup.close()) return
         if (fullScreen) {
             session.exitFullScreen()
             return
@@ -315,12 +381,28 @@ class MainActivity : ComponentActivity() {
     private val content = object : GeckoSession.ContentDelegate {
         override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
             this@MainActivity.fullScreen = fullScreen
+            if (!fullScreen) videoWide = null
             applyBars()
+            applyOrientation()
         }
 
         override fun onCrash(session: GeckoSession) = recreate()
 
         override fun onKill(session: GeckoSession) = recreate()
+    }
+
+    // The size of a video that goes full screen, so a wide one can turn the
+    // screen sideways (see setRotation).
+    private val media = object : MediaSession.Delegate {
+        override fun onFullscreen(
+            session: GeckoSession,
+            mediaSession: MediaSession,
+            enabled: Boolean,
+            meta: MediaSession.ElementMetadata?,
+        ) {
+            videoWide = if (enabled && meta != null && meta.width > 0 && meta.height > 0) meta.width > meta.height else null
+            applyOrientation()
+        }
     }
 
     private val permissions = object : GeckoSession.PermissionDelegate {

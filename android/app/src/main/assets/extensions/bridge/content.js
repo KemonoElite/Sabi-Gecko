@@ -4,7 +4,8 @@
 //     DownloadBridge, ClipboardBridge, AdblockBridge) into the page,
 //   * shows the settings screen that the Rust core renders,
 //   * carries out back-button steps the core decides,
-//   * asks for the page scripts to run once the page has loaded.
+//   * starts the ad blocker (scripts/adblock.js) as the page starts,
+//   * asks for the other page scripts to run once the page has loaded.
 // Everything is decided by the Rust core. Requests go to the app over one
 // native port (runtime.connectNative) as { id, cmd, args } and come back as
 // { id, reply: { value, error, effects } }; the app also sends back-button
@@ -161,8 +162,18 @@
     ensurePort();
   } catch (_) {}
 
-  // ---- Page scripts, once the page has loaded ----
-  // adblock.js reads its rules (from the core) from window.SabiAdRules.
+  // ---- Page scripts ----
+  // Which ones run is decided by the core from the settings; asked once.
+  let wanted = null;
+  const pageScripts = () => wanted || (wanted = call("page_scripts"));
+  const inject = async (files, early = false) => {
+    const result = await browser.runtime.sendMessage({ inject: files, early });
+    if (!result || !result.ok) throw new Error((result && result.error) || "no answer from background");
+  };
+
+  // The ad blocker starts now, while the page is still arriving, so ads in
+  // the first screenful are hidden before they're seen. It reads its rules
+  // (from the core) from window.SabiAdRules.
   const provideAdRules = async () => {
     const rules = await call("adblock_rules");
     if (!rules || "SabiAdRules" in page) return;
@@ -172,12 +183,25 @@
       configurable: false,
     });
   };
+  const startAdblock = async () => {
+    if (!(await pageScripts()).includes("adblock.js")) return false;
+    await provideAdRules();
+    await inject(["adblock.js"], true);
+    return true;
+  };
+  // If this fails (the page navigated away mid-load, say), it's tried
+  // again with the other scripts below, which report any error.
+  const adblockStarted = startAdblock().catch(() => false);
+
+  // The rest once the page has loaded (they expect Facebook's page to be
+  // there). adblock.js is only sent again if it didn't start above.
   const injectScripts = async () => {
-    const files = await call("page_scripts");
+    const all = await pageScripts();
+    const early = await adblockStarted;
+    const files = all.filter((f) => f !== "adblock.js" || !early);
     // Without rules adblock.js does nothing; the other scripts still run.
     if (files.includes("adblock.js")) await provideAdRules().catch((e) => report("adblock", e));
-    const result = await browser.runtime.sendMessage({ inject: files });
-    if (!result || !result.ok) throw new Error((result && result.error) || "no answer from background");
+    await inject(files);
     // scripts.js defines isFeed() in the page; if it's missing, the scripts
     // were sent but didn't run there.
     let running = false;
@@ -185,7 +209,7 @@
       running = typeof page.isFeed === "function";
     } catch (_) {}
     if (!running) report("page scripts", `sent ${files.length} but they aren't running in the page`);
-    else if (files.includes("adblock.js") && !page.__sabiAdblock) report("adblock", "the ad blocker didn't start");
+    else if (all.includes("adblock.js") && !page.__sabiAdblock) report("adblock", "the ad blocker didn't start");
   };
   const whenLoaded = () => {
     quiet("page scripts", injectScripts());

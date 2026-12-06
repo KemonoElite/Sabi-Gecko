@@ -16,7 +16,10 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSession.NavigationDelegate.LoadRequest
 import org.mozilla.geckoview.GeckoView
 
-/** uBlock Origin's own settings (its dashboard), opened from Sabi's settings. */
+/**
+ * uBlock Origin's own pages: its dashboard (from Sabi's settings), and any
+ * page it opens as a tab (logger, filter list viewer, …), given as [EXTRA_URL].
+ */
 class UblockActivity : ComponentActivity() {
     private lateinit var session: GeckoSession
     private var canGoBack = false
@@ -24,9 +27,10 @@ class UblockActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val runtime = Gecko.runtime(this)
-        val page = Gecko.ublock?.metaData?.optionsPageUrl
+        val asked = intent?.getStringExtra(EXTRA_URL)?.takeIf { Gecko.isUblockPage(it) }
+        val page = asked ?: Gecko.ublock?.metaData?.optionsPageUrl
         if (page == null) {
-            Toast.makeText(this, "uBlock Origin isn't available in this build", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, Core.text("ublock_unavailable"), Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -40,9 +44,19 @@ class UblockActivity : ComponentActivity() {
                 return GeckoResult.fromValue(AllowOrDeny.DENY)
             }
 
+            // Links that open a new window (target="_blank", window.open).
+            override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
+                Gecko.openTab(this@UblockActivity, uri)
+                return null
+            }
+
             override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
                 this@UblockActivity.canGoBack = canGoBack
             }
+        }
+        session.contentDelegate = object : GeckoSession.ContentDelegate {
+            // uBlock's pages close themselves with window.close().
+            override fun onCloseRequest(session: GeckoSession) = finish()
         }
         session.promptDelegate = Prompts(this)
         session.open(runtime)
@@ -70,5 +84,10 @@ class UblockActivity : ComponentActivity() {
     override fun onDestroy() {
         if (::session.isInitialized) session.close()
         super.onDestroy()
+    }
+
+    companion object {
+        /** A uBlock Origin page to open instead of the dashboard. */
+        const val EXTRA_URL = "io.github.kemonoelite.sabigecko.UBLOCK_URL"
     }
 }

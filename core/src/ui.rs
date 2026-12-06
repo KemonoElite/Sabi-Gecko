@@ -33,6 +33,9 @@ pub enum UiEvent {
     About,
     /// Open uBlock Origin's own settings.
     Ublock,
+    /// Open uBlock Origin's popup for the page underneath: its on/off switch
+    /// for the site, the element picker and zapper, per-site switches.
+    UblockPopup,
 }
 
 /// What the page should do after a back press.
@@ -98,6 +101,10 @@ mod icon {
     pub const COPY: &str = "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z";
     /// A track with a knob: the seek bar.
     pub const TIMELINE: &str = "M2 11h20v2H2zM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0z";
+    /// An eyedropper: uBlock Origin's element picker.
+    pub const PICKER: &str = "M20.71 5.63l-2.34-2.34a1 1 0 0 0-1.41 0l-3.12 3.12-1.93-1.91-1.41 1.41 1.42 1.42L3 16.25V21h4.75l8.92-8.92 1.42 1.42 1.41-1.41-1.92-1.92 3.12-3.12a1 1 0 0 0 .01-1.42zM6.92 19 5 17.08l8.06-8.06 1.92 1.92L6.92 19z";
+    /// Material "screen rotation".
+    pub const ROTATE: &str = "M16.48 2.52c3.27 1.55 5.61 4.72 5.97 8.48h1.5C23.44 4.84 18.29 0 12 0l-.66.03 3.81 3.81 1.33-1.32zm-6.25-.77a1.5 1.5 0 0 0-2.12 0L1.75 8.11a1.5 1.5 0 0 0 0 2.12l12.02 12.02a1.5 1.5 0 0 0 2.12 0l6.36-6.36a1.5 1.5 0 0 0 0-2.12L10.23 1.75zm4.6 19.44L2.81 9.17l6.36-6.36 12.02 12.02-6.36 6.36zm-7.31.29C4.25 19.94 1.91 16.76 1.55 13H.05C.56 19.16 5.71 24 12 24l.66-.03-3.81-3.81-1.33 1.32z";
     pub const FILTER: &str = "M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z";
     pub const GRID: &str = "M3 3v8h8V3H3zm6 6H5V5h4v4zm-6 4v8h8v-8H3zm6 6H5v-4h4v4zm4-16v8h8V3h-8zm6 6h-4V5h4v4zm-6 4v8h8v-8h-8zm6 6h-4v-4h4v4z";
     pub const ZOOM: &str = "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zm.5-7H9v2H7v1h2v2h1v-2h2V9h-2z";
@@ -119,6 +126,7 @@ enum Item {
 const MAIN: &[&[Item]] = &[
     &[
         Item::Toggle { key: "remove_ads", icon: icon::SHIELD, title: "remove_ads_title", sub: "hide_sponsored_ads_from_your_feed" },
+        Item::Link { event: "ublock_popup", icon: icon::PICKER, title: "ublock_popup_title", sub: "ublock_popup_sub" },
         Item::Link { event: "ublock", icon: icon::FILTER, title: "ublock_title", sub: "ublock_sub" },
         Item::Toggle { key: "download_content", icon: icon::DOWNLOAD, title: "download_content_title", sub: "enable_download_button_on_media_view" },
         Item::Toggle { key: "copy_to_clipboard", icon: icon::COPY, title: "copy_to_clipboard_title", sub: "enable_copy_to_clipboard_button_on_media_view" },
@@ -128,6 +136,7 @@ const MAIN: &[&[Item]] = &[
     &[
         Item::Toggle { key: "pinch_to_zoom", icon: icon::ZOOM, title: "pinch_to_zoom_title", sub: "use_two_fingers_to_zoom_in_or_out" },
         Item::Toggle { key: "desktop_layout", icon: icon::DESKTOP, title: "desktop_layout_title", sub: "force_desktop_layout_may_not_be_suitable_for_smaller_display" },
+        Item::Toggle { key: "rotate_with_device", icon: icon::ROTATE, title: "rotate_with_device_title", sub: "rotate_with_device_sub" },
         Item::Toggle { key: "immersive_mode", icon: icon::FULLSCREEN, title: "immersive_mode_title", sub: "hide_system_bars_for_a_fullscreen_experience" },
         Item::Toggle { key: "sticky_navbar", icon: icon::NAVBAR, title: "sticky_navbar_title", sub: "keep_the_navigation_bar_visible_while_scrolling" },
         Item::Toggle { key: "amoled_black", icon: icon::CIRCLE, title: "amoled_black_title", sub: "enable_pure_black_theme_for_amoled_displays" },
@@ -148,6 +157,8 @@ pub struct Screen<'a> {
     pub settings: &'a Settings,
     /// Desktop layout is forced on by the screen size, so its switch is greyed out.
     pub auto_desktop: bool,
+    /// A tablet: it always turns with the device, so that switch is on and greyed out.
+    pub tablet: bool,
     pub strings: Strings,
     pub identifier: &'a str,
     pub version: &'a str,
@@ -190,8 +201,9 @@ impl Screen<'_> {
     }
 
     fn toggle_row(&self, out: &mut String, key: &str, icon: Option<&str>, title: &str, sub: Option<&str>) {
-        let on = self.settings.get(key).unwrap_or(false);
-        let disabled = key == "desktop_layout" && self.auto_desktop;
+        let tablet_rotates = key == "rotate_with_device" && self.tablet;
+        let on = self.settings.get(key).unwrap_or(false) || tablet_rotates;
+        let disabled = (key == "desktop_layout" && self.auto_desktop) || tablet_rotates;
         let _ = write!(
             out,
             r#"<button class="row" data-event="toggle" data-key="{key}" role="switch" aria-checked="{on}" aria-disabled="{disabled}">{icon}<span class="txt"><div class="title">{title}</div>{sub}</span><span class="switch{cls}"></span></button>"#,
@@ -258,7 +270,7 @@ mod tests {
     use super::*;
 
     fn screen(settings: &Settings, auto_desktop: bool) -> Screen<'_> {
-        Screen { settings, auto_desktop, strings: Strings::for_locale("en"), identifier: "id", version: "0.1.0", ads_hidden: 0 }
+        Screen { settings, auto_desktop, tablet: false, strings: Strings::for_locale("en"), identifier: "id", version: "0.1.0", ads_hidden: 0 }
     }
 
     #[test]
@@ -275,9 +287,11 @@ mod tests {
     fn renders_all_rows() {
         let s = Settings::default();
         let html = screen(&s, false).render(Overlay::Main);
-        assert_eq!(html.matches(r#"data-event="toggle""#).count(), 9);
+        assert_eq!(html.matches(r#"data-event="toggle""#).count(), 10);
+        assert!(html.contains(r#"data-key="rotate_with_device" role="switch" aria-checked="false""#) && html.contains("Rotate with device"));
         assert!(html.contains("Sabi settings") && html.contains("id | v0.1.0"));
         assert!(html.contains(r#"data-event="ublock""#) && html.contains("uBlock Origin"));
+        assert!(html.contains(r#"data-event="ublock_popup""#) && html.contains("uBlock Origin on this page"));
         assert!(html.contains(r#"data-key="remove_ads" role="switch" aria-checked="true""#));
         assert!(!html.contains(r#"data-event="close_feed""#));
         assert!(screen(&s, false).render(Overlay::Closed).is_empty());
@@ -295,8 +309,8 @@ mod tests {
         let mobile = Settings::default();
         let desktop = Settings { desktop_layout: true, ..Default::default() };
         let count = |s: &Settings| screen(s, false).render(Overlay::Feed).matches(r#"data-event="toggle""#).count();
-        assert_eq!(count(&mobile), 9 + 5);
-        assert_eq!(count(&desktop), 9 + 3);
+        assert_eq!(count(&mobile), 10 + 5);
+        assert_eq!(count(&desktop), 10 + 3);
     }
 
     #[test]
@@ -334,5 +348,7 @@ mod tests {
         assert_eq!(e, UiEvent::Toggle { key: "hide_reels".into() });
         let e: UiEvent = serde_json::from_str(r#"{"type":"open_feed"}"#).unwrap();
         assert_eq!(e, UiEvent::OpenFeed);
+        let e: UiEvent = serde_json::from_str(r#"{"type":"ublock_popup"}"#).unwrap();
+        assert_eq!(e, UiEvent::UblockPopup);
     }
 }

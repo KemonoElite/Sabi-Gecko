@@ -10,6 +10,10 @@
 //
 // Ads are hidden with a data attribute and one stylesheet, never by removing
 // Facebook's elements, so Facebook's own code doesn't trip over them.
+//
+// content.js runs this as soon as the page starts (before scripts.js and the
+// rest), so it can't rely on anything they define, and the page may not have
+// a <head> or <body> yet.
 (() => {
   "use strict";
   if (window.__sabiAdblock) return;
@@ -68,7 +72,10 @@
       background: linear-gradient(135deg, #1a1a1a 0%, #000 100%);
       color: #888; font: 600 16px/1.6 system-ui, -apple-system, Roboto, sans-serif;
     }`;
-  (document.head || document.documentElement).appendChild(style);
+  const attachStyle = () => {
+    if (!style.isConnected) (document.head || document.documentElement).appendChild(style);
+  };
+  attachStyle();
 
   // Tells the app in small batches how many were hidden (settings shows it).
   let unreported = 0;
@@ -218,10 +225,13 @@
   };
 
   // ---- Running ----
-  const desktop = typeof window.isDesktopMode === "function" ? window.isDesktopMode() : /^www\./.test(location.hostname);
+  // The desktop site marks its <html> (as isDesktopMode() in scripts.js
+  // checks); asked on every scan, since this may run before scripts.js.
+  const isDesktop = () => document.documentElement.id === "facebook";
   const scan = () => {
     try {
-      if (desktop) {
+      attachStyle(); // in case it went in before <head> existed and was moved out
+      if (isDesktop()) {
         scanDesktop();
       } else {
         scanMobileFeed();
@@ -233,14 +243,27 @@
   };
 
   // Facebook changes the page constantly; scan at most four times a second.
+  // A change after a quiet spell is scanned straight away, before the page
+  // paints, so a new ad isn't seen even briefly; changes during a burst wait
+  // for the next slot.
+  const GAP = 250;
+  let lastScan = 0;
   let scanTimer = 0;
+  const scanNow = () => {
+    lastScan = Date.now();
+    scan();
+  };
   new MutationObserver(() => {
-    if (!scanTimer) {
-      scanTimer = setTimeout(() => {
-        scanTimer = 0;
-        scan();
-      }, 250);
+    if (scanTimer) return;
+    const wait = lastScan + GAP - Date.now();
+    if (wait <= 0) {
+      scanNow();
+      return;
     }
+    scanTimer = setTimeout(() => {
+      scanTimer = 0;
+      scanNow();
+    }, wait);
   }).observe(document.documentElement, { childList: true, subtree: true });
-  scan();
+  scanNow();
 })();

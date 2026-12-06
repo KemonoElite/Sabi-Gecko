@@ -43,6 +43,7 @@ class Effects(private val activity: MainActivity) {
         when (e.optString("type")) {
             "system_bars" -> activity.setBars(e.getInt("color"), e.getBoolean("light"), e.getBoolean("immersive"))
             "user_agent" -> activity.setDesktop(e.getBoolean("desktop"), e.optString("ua"))
+            "orientation" -> activity.setRotation(e.getBoolean("free"))
             // AMOLED Black needs Facebook's dark theme: ask pages for dark.
             "color_scheme" -> Gecko.runtime(activity).settings.setPreferredColorScheme(
                 if (e.optBoolean("dark")) GeckoRuntimeSettings.COLOR_SCHEME_DARK else GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM,
@@ -52,6 +53,7 @@ class Effects(private val activity: MainActivity) {
             "exit" -> activity.finishAffinity()
             "open_external" -> openExternal(e.getString("url"))
             "open_ublock" -> activity.startActivity(Intent(activity, UblockActivity::class.java))
+            "open_ublock_popup" -> activity.openUblockPopup()
             "toast" -> toast(e.getString("text"))
             "save_download" -> io.execute {
                 val ok = saveToDownloads(File(e.getString("path")), e.getString("mime"), e.getString("name"))

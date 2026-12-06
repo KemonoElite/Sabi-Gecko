@@ -1,6 +1,8 @@
 // Runs the page scripts (scripts/*.js) in the page itself ("MAIN" world),
 // where Facebook's own code runs, when the content script asks. Which ones
-// run is decided by the Rust core from the settings.
+// run is decided by the Rust core from the settings. `early` (the ad
+// blocker) runs straight away, even while the page is still loading;
+// otherwise Firefox waits until the page is idle.
 "use strict";
 
 const SAFE_NAME = /^[a-z_]+\.js$/;
@@ -20,6 +22,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
         target: { tabId, frameIds: [sender.frameId || 0] },
         files,
         world: "MAIN",
+        injectImmediately: msg.early === true,
       })
     )
     .then(

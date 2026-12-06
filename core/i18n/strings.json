@@ -44,7 +44,12 @@
   "ublock_sub": "Filter lists, rules and blocked elements",
   "ad_blocked_title": "Ad blocked",
   "ad_blocked_sub": "Sponsored reel skipped",
-  "ads_hidden_count": "{n} hidden so far"
+  "ads_hidden_count": "{n} hidden so far",
+  "ublock_popup_title": "uBlock Origin on this page",
+  "ublock_popup_sub": "Turn it off here, or pick an element to block",
+  "ublock_unavailable": "uBlock Origin isn't available in this build",
+  "rotate_with_device_title": "Rotate with device",
+  "rotate_with_device_sub": "When off, the app stays upright and full-screen videos turn by themselves"
  },
  "ar": {
   "app_name": "Sabi",
@@ -83,7 +88,12 @@
   "ublock_sub": "قوائم التصفية والقواعد والعناصر المحظورة",
   "ad_blocked_title": "تم حظر الإعلان",
   "ad_blocked_sub": "تم تخطي مقطع ريلز ممول",
-  "ads_hidden_count": "تم إخفاء {n} حتى الآن"
+  "ads_hidden_count": "تم إخفاء {n} حتى الآن",
+  "ublock_popup_title": "uBlock Origin في هذه الصفحة",
+  "ublock_popup_sub": "أوقفه هنا، أو اختر عنصرًا لحظره",
+  "ublock_unavailable": "uBlock Origin غير متوفر في هذا الإصدار",
+  "rotate_with_device_title": "التدوير مع الجهاز",
+  "rotate_with_device_sub": "عند إيقافه، يبقى التطبيق عموديًا وتدور مقاطع الفيديو بملء الشاشة تلقائيًا"
  },
  "bn": {
   "app_name": "Sabi",
@@ -122,7 +132,12 @@
   "ublock_sub": "ফিল্টার তালিকা, নিয়ম ও ব্লক করা উপাদান",
   "ad_blocked_title": "বিজ্ঞাপন ব্লক করা হয়েছে",
   "ad_blocked_sub": "স্পন্সরড রিল বাদ দেওয়া হয়েছে",
-  "ads_hidden_count": "এ পর্যন্ত {n}টি লুকানো হয়েছে"
+  "ads_hidden_count": "এ পর্যন্ত {n}টি লুকানো হয়েছে",
+  "ublock_popup_title": "এই পেজে uBlock Origin",
+  "ublock_popup_sub": "এখানে বন্ধ করুন, বা ব্লক করতে একটি উপাদান বেছে নিন",
+  "ublock_unavailable": "এই সংস্করণে uBlock Origin নেই",
+  "rotate_with_device_title": "ডিভাইসের সাথে ঘোরান",
+  "rotate_with_device_sub": "বন্ধ থাকলে অ্যাপ খাড়া থাকে, আর পূর্ণ স্ক্রিন ভিডিও নিজে থেকেই ঘোরে"
  },
  "de": {
   "app_name": "Sabi",
@@ -161,7 +176,12 @@
   "ublock_sub": "Filterlisten, Regeln und blockierte Elemente",
   "ad_blocked_title": "Werbung blockiert",
   "ad_blocked_sub": "Gesponsertes Reel übersprungen",
-  "ads_hidden_count": "bisher {n} ausgeblendet"
+  "ads_hidden_count": "bisher {n} ausgeblendet",
+  "ublock_popup_title": "uBlock Origin auf dieser Seite",
+  "ublock_popup_sub": "Hier ausschalten oder ein Element zum Blockieren auswählen",
+  "ublock_unavailable": "uBlock Origin ist in dieser Version nicht enthalten",
+  "rotate_with_device_title": "Mit dem Gerät drehen",
+  "rotate_with_device_sub": "Aus: Die App bleibt hochkant, Videos im Vollbild drehen sich von selbst"
  },
  "es": {
   "app_name": "Sabi",
@@ -207,7 +227,12 @@
   "ublock_sub": "Listas de filtros, reglas y elementos bloqueados",
   "ad_blocked_title": "Anuncio bloqueado",
   "ad_blocked_sub": "Reel patrocinado omitido",
-  "ads_hidden_count": "{n} ocultos hasta ahora"
+  "ads_hidden_count": "{n} ocultos hasta ahora",
+  "ublock_popup_title": "uBlock Origin en esta página",
+  "ublock_popup_sub": "Desactívalo aquí o elige un elemento para bloquearlo",
+  "ublock_unavailable": "uBlock Origin no está disponible en esta versión",
+  "rotate_with_device_title": "Girar con el dispositivo",
+  "rotate_with_device_sub": "Si está desactivado, la app se queda en vertical y los vídeos a pantalla completa giran solos"
  },
  "fr": {
   "app_name": "Sabi",
@@ -246,7 +271,12 @@
   "ublock_sub": "Listes de filtres, règles et éléments bloqués",
   "ad_blocked_title": "Publicité bloquée",
   "ad_blocked_sub": "Reel sponsorisé ignoré",
-  "ads_hidden_count": "{n} masquées jusqu'ici"
+  "ads_hidden_count": "{n} masquées jusqu'ici",
+  "ublock_popup_title": "uBlock Origin sur cette page",
+  "ublock_popup_sub": "Le désactiver ici ou choisir un élément à bloquer",
+  "ublock_unavailable": "uBlock Origin n'est pas disponible dans cette version",
+  "rotate_with_device_title": "Pivoter avec l'appareil",
+  "rotate_with_device_sub": "Désactivé : l'app reste en portrait et les vidéos en plein écran pivotent d'elles-mêmes"
  },
  "pt": {
   "app_name": "Sabi",
@@ -285,7 +315,12 @@
   "ublock_sub": "Listas de filtros, regras e elementos bloqueados",
   "ad_blocked_title": "Anúncio bloqueado",
   "ad_blocked_sub": "Reel patrocinado ignorado",
-  "ads_hidden_count": "{n} ocultados até agora"
+  "ads_hidden_count": "{n} ocultados até agora",
+  "ublock_popup_title": "uBlock Origin nesta página",
+  "ublock_popup_sub": "Desativar aqui ou escolher um elemento para bloquear",
+  "ublock_unavailable": "O uBlock Origin não está disponível nesta versão",
+  "rotate_with_device_title": "Girar com o dispositivo",
+  "rotate_with_device_sub": "Desativado: o app fica na vertical e os vídeos em tela cheia giram sozinhos"
  },
  "zh-TW": {
   "app_name": "Sabi",
@@ -324,6 +359,11 @@
   "ublock_sub": "過濾清單、規則與已封鎖的元素",
   "ad_blocked_title": "已封鎖廣告",
   "ad_blocked_sub": "已略過贊助的連續短片",
-  "ads_hidden_count": "目前已隱藏 {n} 則"
+  "ads_hidden_count": "目前已隱藏 {n} 則",
+  "ublock_popup_title": "此頁面的 uBlock Origin",
+  "ublock_popup_sub": "在此停用，或選取要封鎖的元素",
+  "ublock_unavailable": "此版本未包含 uBlock Origin",
+  "rotate_with_device_title": "隨裝置旋轉",
+  "rotate_with_device_sub": "關閉時，應用程式保持直向，全螢幕影片會自動旋轉"
  }
 }

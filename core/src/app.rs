@@ -50,6 +50,9 @@ pub enum Effect {
     /// AMOLED Black is on (it only works on Facebook's dark theme), else the
     /// phone's own setting.
     ColorScheme { dark: bool },
+    /// Whether the app turns with the phone (`free`), or stays upright and
+    /// only a full-screen video turns.
+    Orientation { free: bool },
     /// Switch between Facebook's mobile and desktop site, sending `ua`.
     UserAgent { desktop: bool, ua: String },
     Reload,
@@ -59,6 +62,9 @@ pub enum Effect {
     OpenExternal { url: String },
     /// Show uBlock Origin's dashboard.
     OpenUblock,
+    /// Show uBlock Origin's popup for the current page (as its toolbar
+    /// button would in Firefox).
+    OpenUblockPopup,
     Toast { text: String },
     /// Copy `path` into Downloads as `name`, then delete it; toast the result.
     SaveDownload { path: String, mime: String, name: String, ok: String, failed: String },
@@ -93,6 +99,8 @@ pub struct App {
     strings: Strings,
     /// Tablet or landscape: desktop layout is forced on.
     auto_desktop: bool,
+    /// Smallest width 600dp or more. Tablets always turn with the device.
+    tablet: bool,
     /// Colour of Facebook's top bar, mirrored onto the system bars.
     theme: Mutex<Rgba>,
     overlay: Mutex<Overlay>,
@@ -149,8 +157,11 @@ fn args<T: for<'de> Deserialize<'de>>(v: Value) -> Result<T, String> {
 
 impl App {
     pub fn new(cfg: Config) -> Self {
-        let wide = cfg.landscape || cfg.smallest_width_dp >= 600;
+        let tablet = cfg.smallest_width_dp >= 600;
         let settings = SettingsStore::load(&cfg.config_dir);
+        // A phone held sideways only counts if the app turns with it;
+        // otherwise it's about to be turned upright.
+        let wide = tablet || (cfg.landscape && settings.get().rotate_with_device);
         settings.update(|s| s.apply_auto_desktop(wide));
         App {
             settings,
@@ -159,6 +170,7 @@ impl App {
             version: cfg.version,
             strings: Strings::for_locale(&cfg.locale),
             auto_desktop: wide,
+            tablet,
             theme: Mutex::new(Rgba::TRANSPARENT),
             overlay: Mutex::new(Overlay::Closed),
             exit_armed_at: Mutex::new(None),
@@ -220,6 +232,7 @@ impl App {
         ui::Screen {
             settings: &settings,
             auto_desktop: self.auto_desktop,
+            tablet: self.tablet,
             strings: self.strings,
             identifier: &self.identifier,
             version: &self.version,
@@ -232,8 +245,12 @@ impl App {
         let desktop = self.settings.get().desktop_layout;
         Reply::ok(
             json!({ "desktop": desktop, "user_agent": urls::user_agent(desktop), "home": urls::HOME_URL }),
-            vec![self.bars(), self.color_scheme()],
+            vec![self.bars(), self.color_scheme(), self.orientation()],
         )
+    }
+
+    fn orientation(&self) -> Effect {
+        Effect::Orientation { free: self.tablet || self.settings.get().rotate_with_device }
     }
 
     fn color_scheme(&self) -> Effect {
@@ -273,7 +290,8 @@ impl App {
         let mut effects = Vec::new();
         let next = match event {
             UiEvent::Toggle { key } => {
-                if !(key == "desktop_layout" && self.auto_desktop) {
+                let locked = (key == "desktop_layout" && self.auto_desktop) || (key == "rotate_with_device" && self.tablet);
+                if !locked {
                     self.settings.update(|s| {
                         if let Some(on) = s.get(&key) {
                             s.set(&key, !on);
@@ -293,6 +311,12 @@ impl App {
                 effects.push(Effect::OpenUblock);
                 overlay
             }
+            // The settings screen closes first: it sits on top of Facebook's
+            // page, and uBlock Origin's element picker would pick it.
+            UiEvent::UblockPopup => {
+                effects.push(Effect::OpenUblockPopup);
+                Overlay::Closed
+            }
             UiEvent::Apply => {
                 // New user agent and bars, then reload so the new set of
                 // page scripts runs.
@@ -303,6 +327,7 @@ impl App {
                 let desktop = self.settings.get().desktop_layout;
                 effects.push(Effect::UserAgent { desktop, ua: urls::user_agent(desktop).to_owned() });
                 effects.push(self.color_scheme());
+                effects.push(self.orientation());
                 effects.push(Effect::Reload);
                 return Reply::ok(Value::Null, effects);
             }
@@ -430,8 +455,59 @@ mod tests {
         assert_eq!(r["effects"][0]["type"], "system_bars");
         assert_eq!(r["effects"][1]["type"], "color_scheme");
         assert_eq!(r["effects"][1]["dark"], false);
-        let (b, _) = app(true);
-        assert_eq!(call(&b, "startup", json!({}))["value"]["desktop"], true);
+        assert_eq!(r["effects"][2], json!({"type": "orientation", "free": false}));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn phone_held_sideways_only_forces_desktop_when_the_app_rotates() {
+        // Upright-only (the default): it's about to be turned upright.
+        let (b, dir) = app(true);
+        assert_eq!(call(&b, "startup", json!({}))["value"]["desktop"], false);
+        drop(b);
+        // Turning with the phone: sideways means the desktop layout, as before.
+        std::fs::write(dir.join("config/settings.json"), r#"{"rotate_with_device": true}"#).unwrap();
+        let cfg = Config {
+            config_dir: dir.join("config"),
+            cache_dir: dir.join("cache"),
+            identifier: "id".into(),
+            version: "0.1.0".into(),
+            locale: "en-US".into(),
+            landscape: true,
+            smallest_width_dp: 400,
+        };
+        let c = App::new(cfg);
+        let r = call(&c, "startup", json!({}));
+        assert_eq!(r["value"]["desktop"], true);
+        assert_eq!(r["effects"][2], json!({"type": "orientation", "free": true}));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn rotate_with_device_toggle_and_tablets() {
+        let (a, _) = app(false);
+        call(&a, "settings_open", json!({}));
+        let r = call(&a, "settings_event", json!({"event": {"type": "toggle", "key": "rotate_with_device"}}));
+        assert!(r["value"].as_str().unwrap().contains(r#"data-key="rotate_with_device" role="switch" aria-checked="true""#));
+        let r = call(&a, "settings_event", json!({"event": {"type": "apply"}}));
+        assert!(r["effects"].as_array().unwrap().contains(&json!({"type": "orientation", "free": true})));
+
+        // Tablets always turn: the switch shows on, greyed out, and stays put.
+        let dir = std::env::temp_dir().join(format!("sabi-core-tablet-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let t = App::new(Config {
+            config_dir: dir.join("config"),
+            cache_dir: dir.join("cache"),
+            identifier: "id".into(),
+            version: "0.1.0".into(),
+            locale: "en-US".into(),
+            landscape: false,
+            smallest_width_dp: 800,
+        });
+        assert_eq!(call(&t, "startup", json!({}))["effects"][2]["free"], true);
+        call(&t, "settings_open", json!({}));
+        let html = call(&t, "settings_event", json!({"event": {"type": "toggle", "key": "rotate_with_device"}}))["value"].as_str().unwrap().to_owned();
+        assert!(html.contains(r#"data-key="rotate_with_device" role="switch" aria-checked="true" aria-disabled="true""#));
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -453,12 +529,25 @@ mod tests {
         assert!(r["value"].as_str().unwrap().contains(r#"data-key="desktop_layout" role="switch" aria-checked="true""#));
         let r = call(&a, "settings_event", json!({"event": {"type": "ublock"}}));
         assert_eq!(r["effects"][0]["type"], "open_ublock");
+        assert!(r["value"].is_string(), "the dashboard opens over settings, which stay open");
         let r = call(&a, "settings_event", json!({"event": {"type": "apply"}}));
         assert!(r["value"].is_null());
         let types: Vec<_> = r["effects"].as_array().unwrap().iter().map(|e| e["type"].as_str().unwrap().to_owned()).collect();
-        assert_eq!(types, ["system_bars", "user_agent", "color_scheme", "reload"]);
+        assert_eq!(types, ["system_bars", "user_agent", "color_scheme", "orientation", "reload"]);
         assert_eq!(r["effects"][1]["desktop"], true);
         assert!(r["effects"][1]["ua"].as_str().unwrap().contains("Windows NT"));
+    }
+
+    #[test]
+    fn ublock_popup_closes_settings_first() {
+        let (a, _) = app(false);
+        assert!(call(&a, "settings_open", json!({}))["value"].as_str().unwrap().contains(r#"data-event="ublock_popup""#));
+        let r = call(&a, "settings_event", json!({"event": {"type": "ublock_popup"}}));
+        assert!(r["value"].is_null(), "settings close so the picker sees Facebook's page");
+        let types: Vec<_> = r["effects"].as_array().unwrap().iter().map(|e| e["type"].as_str().unwrap().to_owned()).collect();
+        assert_eq!(types, ["open_ublock_popup", "system_bars"]);
+        // Back now goes to the page, not to a settings screen that's gone.
+        assert_eq!(call(&a, "back_pressed", json!({}))["value"]["do"], "ask_page");
     }
 
     #[test]

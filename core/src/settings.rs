@@ -20,6 +20,10 @@ pub struct Settings {
     pub sticky_navbar: bool,
     pub pinch_to_zoom: bool,
     pub amoled_black: bool,
+    /// Let the app turn with the phone. Off by default: Facebook's site
+    /// reloads (back to the feed) when the screen turns, so the app stays
+    /// upright and only a full-screen video turns.
+    pub rotate_with_device: bool,
     pub hide_suggested: bool,
     pub hide_reels: bool,
     pub hide_stories: bool,
@@ -42,6 +46,7 @@ impl Default for Settings {
             sticky_navbar: true,
             pinch_to_zoom: false,
             amoled_black: false,
+            rotate_with_device: false,
             hide_suggested: false,
             hide_reels: false,
             hide_stories: false,
@@ -86,6 +91,7 @@ toggles!(
     sticky_navbar,
     pinch_to_zoom,
     amoled_black,
+    rotate_with_device,
     hide_suggested,
     hide_reels,
     hide_stories,
