@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<fdroid>
+	<repo icon="icon.png" name="Sabi Gecko" pubkey="308205853082036da003020102020832c448c42d7f118e300d06092a864886f70d01010c050030703110300e06035504061307556e6b6e6f776e3110300e06035504081307556e6b6e6f776e3110300e06035504071307556e6b6e6f776e3110300e060355040a1307556e6b6e6f776e3110300e060355040b1307556e6b6e6f776e311430120603550403130b4b656d6f6e6f456c6974653020170d3236313230323032303934345a180f32303534303431393032303934345a30703110300e06035504061307556e6b6e6f776e3110300e06035504081307556e6b6e6f776e3110300e06035504071307556e6b6e6f776e3110300e060355040a1307556e6b6e6f776e3110300e060355040b1307556e6b6e6f776e311430120603550403130b4b656d6f6e6f456c69746530820222300d06092a864886f70d01010105000382020f003082020a0282020100b8b638becda173c532c7bcbb0f141d253f114874a13dc8627362b1dfb94dee71fba110d7d93d870ea8ce50fdd0683a636712e7e024e42c576e51e8546ac3d2804813b022ce449e294bb11da3264df8876a326c20423d661f08d27bd921028811c509c8e62c0c00bb16591c5ecc6ffd54e6454daa64a3cc68c95a7a66946d36ca00b0777ad41822085fb3f6d1cb3c070d0f53e8da082a93956f4448d146cae39ae5a239b89225997a27e7726501e2d47a17d0463d145b5b1105ffe7815b9a50e4db513591cb34431b74d9835fe8026d796d61ae2c1164b483a12a2898acaf43959fbd0da58e1f8107b3c47b251d336f3d982b746ef0baf3a0303f3012f9189b2e14ac0e2b4037ae86fff7108cbca31abf4c4dba75443a049f69bcd9ba18dca4ff0fa199e80b653864d7e9f2bf8c1eb37debb0971e48c684f2ab4feedfa147b7adfa7b615404a2dafdb05f4753927225560c5e0513d7c82c7a760a6e7d9709a3c2d5e3eed5df1ae9f0c74c2ed4080b9facf889c3b8e04efe4f486ef5e82041be78ca55cc62122aa610def09606f51d5ac398ba10ec734cae8f2dc6a19519e4586e46e6bb3c6bd0431851f3db3407905982fe01ca9264e9c493e2df7a63fcfae9ebe991de39141a7666da98dbae62df8da845cf494ee61b279441f5b070922ce01c370fedf3e5d8b604c29727686e7884f55deb7083ce1a4a55ddae8e97b64bacc90203010001a321301f301d0603551d0e04160414c1fdfd5e317cd23c43e3bc3909b1d2b2017db500300d06092a864886f70d01010c0500038202010036bc3c24d08c6d67f0e3992bc6cc6dc0a5cfa26d0fd01d384e056226bd0c3314ea18f45b17c9323c29ad3599edc0094dd8d5a95ce12535297edb6aa4a660029302ab81186ac494c29f4aa12faa1c3eccbdc3885b7009e160bc40a889a03a3e4291fa6d7eab9f4cf7b6ea95a284f77c61b4fa1ce6157cf45eafc2a4479ef82bb86182fe32de8089ebd7672697ec0d4b4b09e51c3e3af448951b5f1991ffe097700660251c4bae4933190bf47e4204cdf2a4a0c14210417adeb43cfab97ec959e2038b6cea117b462d78af83feb5720a9f9d00ed8080dc1ccd23c72375c87abcb29c89049f56547cf8cad10a596b8d5f3076cd92ada6800a68d55930bd618cbaaf5cf0d005654cb868b0060acc896d5cb245925da3cb0301734e4ba34507570ba991ad2fc6de04255edbee5c5b94c4a5af39055a968e4c215bc36921d6bb405f4dd34e221a7efd04f81ef523e89992a1fb017c2cdc54769f990880f99fb987e872e1ecbedee5a4d369ed924feb32600949218559c34fe5845ff4f35a326082981cdbbb38674feade7b039c47d7aaf1a10087a51a97f3a407de2ab13c463a1e4b4972a6ad85e8af1775058aaa30a127261dcc6187c46d87cbcfd8d80ed9406f4b603d5d2ce64e3f4171be40c0f79e2bdb11dfd16c6efb9f1777d9723e30f25d824b9d9e1d1f80df3e9b5909916a8dba3d96d5183930e0b2157dff3b546dc91a9d4e" timestamp="1796603947" url="https://kemonoelite.github.io/Sabi-Gecko/repo" version="20002">
+		<description>Sabi Gecko, a lightweight Facebook client with uBlock Origin. Every APK here is built from https://github.com/KemonoElite/sabi-gecko by GitHub Actions.</description>
+	</repo>
+	<application id="io.github.kemonoelite.sabigecko">
+		<id>io.github.kemonoelite.sabigecko</id>
+		<added>2026-12-02</added>
+		<lastupdated>2026-12-07</lastupdated>
+		<name>Sabi Gecko</name>
+		<summary>Lightweight Facebook client with uBlock Origin built in</summary>
+		<desc>Sabi Gecko shows Facebook in Mozilla's GeckoView engine, with uBlock Origin
+built in, and the logic written in Rust.
+
+* uBlock Origin with its filter lists and rules, plus its popup for the page:
+  turn it off for a site, or pick and zap elements to block
+* Blocks Facebook's own ads: sponsored posts, sponsored reels and the desktop site's ad column
+* Hides suggested posts, reels, stories, people you may know and groups (each optional)
+* Downloads photos and videos, named after the creator and post, with the caption and hashtags in the file
+* Copies images to the clipboard
+* Seek bar on reels
+* Desktop layout, immersive mode, sticky navigation bar, AMOLED black theme
+* Stays upright so Facebook doesn't reload; full-screen videos turn by themselves
+
+Each release bundles the newest GeckoView and uBlock Origin.</desc>
+		<license>GPL-3.0-only</license>
+		<categories>Internet</categories>
+		<category>Internet</category>
+		<web>https://github.com/KemonoElite/sabi-gecko</web>
+		<source>https://github.com/KemonoElite/sabi-gecko</source>
+		<tracker>https://github.com/KemonoElite/sabi-gecko/issues</tracker>
+		<changelog>https://github.com/KemonoElite/sabi-gecko/releases</changelog>
+		<author>KemonoElite</author>
+		<marketversion></marketversion>
+		<marketvercode>1003</marketvercode>
+		<antifeatures>NonFreeNet</antifeatures>
+		<package>
+			<version>0.1.3</version>
+			<versioncode>1003</versioncode>
+			<apkname>io.github.kemonoelite.sabigecko_1003.apk</apkname>
+			<hash type="sha256">244f538e20726549ed83349f85cfa0aa749437fa4da2ba5242298a32f1738dc3</hash>
+			<size>104159559</size>
+			<sdkver>26</sdkver>
+			<targetSdkVersion>35</targetSdkVersion>
+			<added>2026-12-07</added>
+			<sig>a8ca97515e5cb800fa8755de3dc33616</sig>
+			<permissions>ACCESS_NETWORK_STATE,INTERNET,MODIFY_AUDIO_SETTINGS,READ_EXTERNAL_STORAGE,WAKE_LOCK,WRITE_EXTERNAL_STORAGE,io.github.kemonoelite.sabigecko.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION</permissions>
+			<uses-permission maxSdkVersion="28" name="android.permission.READ_EXTERNAL_STORAGE"/>
+			<uses-permission maxSdkVersion="28" name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+			<nativecode>arm64-v8a</nativecode>
+		</package>
+		<package>
+			<version>0.1.1</version>
+			<versioncode>1001</versioncode>
+			<apkname>io.github.kemonoelite.sabigecko_1001.apk</apkname>
+			<hash type="sha256">3a4438d91d3b16c4f9eb16378c9a43f47f5c03db19b0eb21a453d70946eabda3</hash>
+			<size>104151367</size>
+			<sdkver>26</sdkver>
+			<targetSdkVersion>35</targetSdkVersion>
+			<added>2026-12-05</added>
+			<sig>a8ca97515e5cb800fa8755de3dc33616</sig>
+			<permissions>ACCESS_NETWORK_STATE,INTERNET,MODIFY_AUDIO_SETTINGS,READ_EXTERNAL_STORAGE,WAKE_LOCK,WRITE_EXTERNAL_STORAGE,io.github.kemonoelite.sabigecko.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION</permissions>
+			<uses-permission maxSdkVersion="28" name="android.permission.READ_EXTERNAL_STORAGE"/>
+			<uses-permission maxSdkVersion="28" name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+			<nativecode>arm64-v8a</nativecode>
+		</package>
+		<package>
+			<version>0.1.0</version>
+			<versioncode>1000</versioncode>
+			<apkname>io.github.kemonoelite.sabigecko_1000.apk</apkname>
+			<hash type="sha256">b45130d6cbe38b54b859688215ad43271194cfc8dcb50a453d181577bfd337cc</hash>
+			<size>104212807</size>
+			<sdkver>26</sdkver>
+			<targetSdkVersion>35</targetSdkVersion>
+			<added>2026-12-02</added>
+			<sig>a8ca97515e5cb800fa8755de3dc33616</sig>
+			<permissions>ACCESS_NETWORK_STATE,INTERNET,MODIFY_AUDIO_SETTINGS,READ_EXTERNAL_STORAGE,WAKE_LOCK,WRITE_EXTERNAL_STORAGE,io.github.kemonoelite.sabigecko.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION</permissions>
+			<uses-permission maxSdkVersion="28" name="android.permission.READ_EXTERNAL_STORAGE"/>
+			<uses-permission maxSdkVersion="28" name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+			<nativecode>arm64-v8a</nativecode>
+		</package>
+	</application>
+</fdroid>

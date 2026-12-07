@@ -1,0 +1,16 @@
+{
+  "repo": {
+    "timestamp": 1796603942000,
+    "version": 20002,
+    "name": "Sabi Gecko (older versions)",
+    "icon": "icon.png",
+    "description": "Older Sabi Gecko releases, kept for downgrading.",
+    "address": "https://kemonoelite.github.io/Sabi-Gecko/archive"
+  },
+  "requests": {
+    "install": [],
+    "uninstall": []
+  },
+  "apps": [],
+  "packages": {}
+}
